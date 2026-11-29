@@ -1,0 +1,17 @@
+# Optional: database only, for running the API and Vite dev servers directly on a development machine.
+#   docker compose -f docker-compose.dev.yml up -d
+#   npm run dev
+services:
+  db:
+    image: postgres:16
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: erp
+      POSTGRES_PASSWORD: erp_dev_password
+      POSTGRES_DB: solar_erp
+    ports:
+      - "127.0.0.1:5433:5432"
+    volumes:
+      - erp_dev_pgdata:/var/lib/postgresql/data
+volumes:
+  erp_dev_pgdata:

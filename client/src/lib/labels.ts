@@ -1,0 +1,56 @@
+/** Display labels and tag colours for server enums. */
+const titleCase = (s: string) => s.toLowerCase().replace(/_/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+
+export const label = (v?: string | null) => (v ? (LABELS[v] ?? titleCase(v)) : '');
+
+const LABELS: Record<string, string> = {
+  ON_GRID: 'On-grid',
+  OFF_GRID: 'Off-grid',
+  WALK_IN: 'Walk-in',
+  RCC: 'RCC roof',
+  BOS: 'Balance of system',
+};
+
+export const STATUS_COLORS: Record<string, string> = {
+  NEW: 'blue',
+  CONTACTED: 'cyan',
+  QUALIFIED: 'geekblue',
+  QUOTED: 'purple',
+  WON: 'green',
+  LOST: 'red',
+  DRAFT: 'default',
+  SENT: 'blue',
+  APPROVED: 'green',
+  REJECTED: 'red',
+  EXPIRED: 'orange',
+  CONVERTED: 'purple',
+  CONFIRMED: 'blue',
+  IN_PROGRESS: 'gold',
+  COMPLETED: 'green',
+  CANCELLED: 'red',
+  ORDERED: 'blue',
+  PARTIAL: 'gold',
+  RECEIVED: 'green',
+  IN_STOCK: 'green',
+  ISSUED: 'blue',
+  INSTALLED: 'purple',
+  RETURNED: 'orange',
+  DEFECTIVE: 'red',
+  RECEIPT: 'green',
+  ISSUE: 'blue',
+  ADJUSTMENT: 'orange',
+  TRANSFER_IN: 'cyan',
+  TRANSFER_OUT: 'geekblue',
+  RETURN: 'purple',
+};
+
+export const options = (values: string[]) => values.map((v) => ({ value: v, label: label(v) }));
+
+export const LEAD_SOURCES = ['WALK_IN', 'REFERRAL', 'WEBSITE', 'SOCIAL_MEDIA', 'PHONE_CALL', 'CAMPAIGN', 'DEALER', 'OTHER'];
+export const LEAD_STATUSES = ['NEW', 'CONTACTED', 'QUALIFIED', 'QUOTED', 'WON', 'LOST'];
+export const CUSTOMER_TYPES = ['RESIDENTIAL', 'COMMERCIAL', 'INDUSTRIAL', 'AGRICULTURAL', 'INSTITUTIONAL', 'GOVERNMENT'];
+export const QUOTE_STATUSES = ['DRAFT', 'SENT', 'APPROVED', 'REJECTED', 'EXPIRED', 'CONVERTED'];
+export const ORDER_STATUSES = ['CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
+export const PO_STATUSES = ['DRAFT', 'ORDERED', 'PARTIAL', 'RECEIVED', 'CANCELLED'];
+export const UNITS = ['Nos', 'Set', 'Pcs', 'kW', 'Mtr', 'Kg', 'Ltr', 'Box', 'Job'];
+export const GST_RATES = [0, 5, 12, 18, 28, 40];

@@ -1,0 +1,92 @@
+# Deploying on the Raspberry Pi (Ubuntu 22.04, Docker)
+
+The whole ERP runs as three containers:
+
+| Container | What it does |
+|-----------|--------------|
+| `db`  | PostgreSQL 16. Data lives in the `pgdata` Docker volume. Not reachable from the network. |
+| `api` | Node.js API. Applies database migrations every time it starts. |
+| `web` | Nginx. Serves the React app on port 80 and forwards `/api` to the API. |
+
+## 1. One-time server preparation
+
+```bash
+# Docker and the compose plugin (skip if `docker compose version` already works)
+sudo apt update && sudo apt install -y docker.io docker-compose-v2 git
+sudo usermod -aG docker $USER      # log out and back in afterwards
+
+# Optional: put PostgreSQL on an SSD instead of the SD card (much faster, far longer life)
+```
+
+## 2. Get the code onto the Pi
+
+```bash
+mkdir -p ~/erp && cd ~/erp
+# either clone your repository…
+git clone <your-repo-url> .
+# …or copy it from your PC (run on the PC, inside the project folder):
+#   tar --exclude=node_modules --exclude=dist --exclude=.git -czf - . | ssh bhuvan@192.168.1.36 "mkdir -p ~/erp && tar -xzf - -C ~/erp"
+```
+
+## 3. Configure secrets
+
+```bash
+cd ~/erp
+cp .env.example .env
+# Fill in real values:
+sed -i "s/^POSTGRES_PASSWORD=.*/POSTGRES_PASSWORD=$(openssl rand -hex 24)/" .env
+sed -i "s/^JWT_ACCESS_SECRET=.*/JWT_ACCESS_SECRET=$(openssl rand -hex 32)/" .env
+sed -i "s/^JWT_REFRESH_SECRET=.*/JWT_REFRESH_SECRET=$(openssl rand -hex 32)/" .env
+nano .env        # set SEED_ADMIN_EMAIL / SEED_ADMIN_PASSWORD; SEED_DEMO=true for sample data
+chmod 600 .env
+```
+
+## 4. Build and start
+
+```bash
+docker compose up -d --build          # first build on a Pi takes ~10–15 minutes
+docker compose ps                     # all three should be "running" / api "healthy"
+docker compose exec api npm run db:seed   # first time only: roles, admin user, settings
+```
+
+Open `http://192.168.1.36` from any device on the same network and sign in with the admin email/password from `.env`.
+Then go to **Administration → Company settings** and enter your company name, GSTIN, state and bank details.
+
+## 5. Updating to a new version
+
+```bash
+cd ~/erp
+git pull                              # or copy the new files again
+docker compose up -d --build          # migrations run automatically on start
+```
+
+## 6. Backups
+
+```bash
+chmod +x deploy/backup.sh
+./deploy/backup.sh                    # test once
+(crontab -l 2>/dev/null; echo "30 2 * * * cd $HOME/erp && ./deploy/backup.sh >> backups/backup.log 2>&1") | crontab -
+```
+
+Copy the `backups/` folder off the Pi regularly (another PC, USB drive or cloud). A backup on the same SD card is lost with the card.
+
+Restore a dump:
+
+```bash
+gunzip -c backups/erp-YYYYMMDD-HHMM.sql.gz | docker compose exec -T db psql -U erp -d erp
+```
+
+## 7. Reaching it from outside your network (when ready)
+
+The simplest safe option is **Cloudflare Tunnel** (`cloudflared`): free HTTPS on your own domain with no router port-forwarding.
+Once the site is on HTTPS, set `COOKIE_SECURE=true` in `.env` and run `docker compose up -d`.
+Do not forward port 80 directly to the Pi without HTTPS, because passwords would cross the internet unencrypted.
+
+## Useful commands
+
+```bash
+docker compose logs -f api            # API logs
+docker compose exec db psql -U erp -d erp   # SQL console
+docker compose restart api
+docker compose down                   # stop (data is kept in volumes)
+```
