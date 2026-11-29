@@ -78,9 +78,31 @@ gunzip -c backups/erp-YYYYMMDD-HHMM.sql.gz | docker compose exec -T db psql -U e
 
 ## 7. Reaching it from outside your network (when ready)
 
-The simplest safe option is **Cloudflare Tunnel** (`cloudflared`): free HTTPS on your own domain with no router port-forwarding.
-Once the site is on HTTPS, set `COOKIE_SECURE=true` in `.env` and run `docker compose up -d`.
+Use **Cloudflare Tunnel**: free HTTPS on your own domain, with no router port-forwarding and no open ports on the Pi.
 Do not forward port 80 directly to the Pi without HTTPS, because passwords would cross the internet unencrypted.
+
+Before going public, change or disable the demo users (password `Demo@12345`) if you seeded with `SEED_DEMO=true`.
+
+**In the Cloudflare dashboard** (your domain must already use Cloudflare's nameservers):
+
+1. **Zero Trust → Networks → Tunnels → Create a tunnel → Cloudflared**, name it e.g. `erp-pi`.
+2. On the install step, copy the token: the long string after `--token` in any of the shown commands. Don't run those commands.
+3. **Public hostname**: subdomain `erp`, your domain, service type `HTTP`, URL `web:80`. Save.
+
+**On the Pi:**
+
+```bash
+cd ~/erp
+nano .env        # add these lines, and change COOKIE_SECURE to true:
+                 #   COMPOSE_PROFILES=tunnel
+                 #   CLOUDFLARE_TUNNEL_TOKEN=<token>
+                 #   COOKIE_SECURE=true
+docker compose up -d
+docker compose logs tunnel | grep -i "registered tunnel connection"
+```
+
+Open `https://erp.<your-domain>`. With `COOKIE_SECURE=true`, use the https address on the LAN too: sign-in does not stick on `http://192.168.1.36`.
+To turn the tunnel off, remove `COMPOSE_PROFILES=tunnel`, then run `docker compose stop tunnel && docker compose up -d`.
 
 ## Useful commands
 

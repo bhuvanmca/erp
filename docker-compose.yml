@@ -51,6 +51,19 @@ services:
     ports:
       - "${HTTP_PORT:-80}:80"
 
+  # Optional HTTPS access from the internet through Cloudflare Tunnel (no router port-forwarding).
+  # Off by default. Turn on with COMPOSE_PROFILES=tunnel and CLOUDFLARE_TUNNEL_TOKEN in .env.
+  # In the Cloudflare dashboard, point the tunnel's public hostname at http://web:80.
+  tunnel:
+    image: cloudflare/cloudflared:latest
+    profiles: ["tunnel"]
+    restart: unless-stopped
+    depends_on:
+      - web
+    command: tunnel --no-autoupdate run
+    environment:
+      TUNNEL_TOKEN: ${CLOUDFLARE_TUNNEL_TOKEN:-}
+
 volumes:
   pgdata:
   uploads:
