@@ -78,6 +78,21 @@ gunzip -c backups/erp-YYYYMMDD-HHMM.sql.gz | docker compose exec -T db psql -U e
 
 ## 7. Reaching it from outside your network (when ready)
 
+### Option A: Tailscale (free, no domain needed; this is what the Pi uses now)
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up                                    # open the printed link and approve the device
+sudo tailscale serve --bg --yes http://127.0.0.1:80  # HTTPS on https://<pi-name>.<tailnet>.ts.net
+```
+
+Then set `COOKIE_SECURE=true` in `.env` and run `docker compose up -d`.
+Only devices signed in to your Tailscale account (install the Tailscale app on each PC or phone) can open the address.
+To make it public for anyone with the link, run `sudo tailscale funnel --bg --yes http://127.0.0.1:80` instead of `serve`.
+Change the demo users' passwords first.
+
+### Option B: Cloudflare Tunnel (needs your own domain on Cloudflare)
+
 Use **Cloudflare Tunnel**: free HTTPS on your own domain, with no router port-forwarding and no open ports on the Pi.
 Do not forward port 80 directly to the Pi without HTTPS, because passwords would cross the internet unencrypted.
 
