@@ -38,6 +38,8 @@ services:
       SEED_ADMIN_EMAIL: ${SEED_ADMIN_EMAIL:-admin@example.com}
       SEED_ADMIN_PASSWORD: ${SEED_ADMIN_PASSWORD:?set SEED_ADMIN_PASSWORD in .env}
       SEED_DEMO: ${SEED_DEMO:-false}
+      # Address used in the quotation PDF links sent to customers (see deploy/DEPLOY.md section 8)
+      PUBLIC_URL: ${PUBLIC_URL:-}
     volumes:
       - uploads:/app/server/uploads
 

@@ -10,6 +10,14 @@ import { mergedInclude, salesDocExtensions } from '../../lib/extensions';
 import { can, requirePermission } from '../../middleware/auth';
 import { copyItem, itemSchema, priceDocument } from './service';
 import { quotationPdf } from './pdf';
+import rateLimit from 'express-rate-limit';
+import { config } from '../../config';
+import { notFound } from '../../lib/http';
+import { dateFmt, inr } from '../../lib/pdf';
+import { shareToken, verifyShareToken, whatsappNumber } from '../../lib/share';
+import { getSettings } from '../settings/routes';
+
+const inrText = (v: unknown) => `Rs. ${inr(v)}`;
 
 const router = Router();
 const read = requirePermission('quotations:read', 'quotations:write');
@@ -31,7 +39,7 @@ const detailInclude = () =>
   ({
     items: { orderBy: { sortOrder: 'asc' }, include: { product: { select: { id: true, sku: true, name: true } } } },
     customer: true,
-    lead: { select: { id: true, number: true, name: true } },
+    lead: { select: { id: true, number: true, name: true, phone: true, email: true } },
     salesOrder: { select: { id: true, number: true } },
     ...mergedInclude('quotationInclude'),
   }) as Prisma.QuotationInclude;
@@ -160,9 +168,7 @@ router.post('/:id/status', read, async (req, res) => {
       where: { id },
       data: { status, ...(status === 'APPROVED' ? { approvedById: req.user!.id, approvedAt: new Date() } : {}) },
     });
-    if (q.leadId && (status === 'SENT' || status === 'APPROVED')) {
-      await tx.lead.updateMany({ where: { id: q.leadId, status: { notIn: ['WON', 'LOST'] } }, data: { status: 'QUOTED' } });
-    }
+    if (q.leadId && (status === 'SENT' || status === 'APPROVED')) await markLeadQuoted(tx, q.leadId);
   });
   audit(req.user!.id, 'STATUS', 'Quotation', id, { from: q.status, to: status });
   res.json(await getDetail(id));
@@ -259,8 +265,86 @@ router.get('/:id/pdf', read, async (req, res) => {
   const quote = await getDetail(parseId(req.params.id));
   const pdf = await quotationPdf(quote);
   res.setHeader('Content-Type', 'application/pdf');
-  res.setHeader('Content-Disposition', `inline; filename="${quote.number.replace(/\//g, '-')}.pdf"`);
+  res.setHeader('Content-Disposition', `inline; filename="${pdfFileName(quote.number)}"`);
   res.send(pdf);
+});
+
+// ---- Sending to the customer: staff open a pre-filled email or WhatsApp message containing a PDF link ----
+
+const pdfFileName = (number: string) => `${number.replace(/[/\\]/g, '-')}.pdf`;
+
+function markLeadQuoted(tx: Tx, leadId: number) {
+  return tx.lead.updateMany({ where: { id: leadId, status: { notIn: ['WON', 'LOST'] } }, data: { status: 'QUOTED' } });
+}
+
+/** After sending: a draft becomes SENT, the lead moves to QUOTED and gets a follow-up note. */
+async function recordSent(quote: { id: number; status: string; leadId: number | null }, note: string, userId: number) {
+  await prisma.$transaction(async (tx) => {
+    if (quote.status === 'DRAFT') await tx.quotation.update({ where: { id: quote.id }, data: { status: 'SENT' } });
+    if (quote.leadId) {
+      await markLeadQuoted(tx, quote.leadId);
+      await tx.leadFollowUp.create({ data: { leadId: quote.leadId, note, createdById: userId } });
+    }
+  });
+}
+
+/** Public link to the quotation PDF for the customer; `origin` is the address the ERP is open on. */
+function publicPdfUrl(id: number, origin: string | undefined) {
+  const base = config.publicUrl || origin || '';
+  return `${base}/api/public/quotations/${id}/${shareToken('quotation', id)}`;
+}
+
+/** Contact details and ready-made messages for the send dialogs. Lead contact first, then the customer's. */
+router.get('/:id/send-info', write, async (req, res) => {
+  const q = await getDetail(parseId(req.params.id));
+  const origin = z.string().url().regex(/^https?:\/\//).optional().catch(undefined).parse(req.query.origin);
+  const s = await getSettings();
+  const name = q.lead?.name || q.customer.name;
+  const total = inrText(q.grandTotal);
+  const what = q.subject ? ` for ${q.subject}` : '';
+  const pdfUrl = publicPdfUrl(q.id, origin);
+  const sign = [s.name, s.phone].filter(Boolean).join('\n');
+  res.json({
+    email: q.lead?.email || q.customer.email || '',
+    phone: q.lead?.phone || q.customer.phone || '',
+    whatsappPhone: whatsappNumber(q.lead?.phone || q.customer.phone),
+    pdfUrl,
+    emailSubject: `Quotation ${q.number}${what} from ${s.name}`,
+    emailBody:
+      `Dear ${name},\n\nThank you for your enquiry. Our quotation ${q.number}${what} for ${total},` +
+      ` valid until ${dateFmt(q.validUntil)}, can be viewed and downloaded here:\n${pdfUrl}\n\n` +
+      `Please call or reply to this email if you have any questions.\n\nRegards,\n${sign}`,
+    whatsappText:
+      `Dear ${name},\n\nThank you for your enquiry. Here is our quotation ${q.number}${what} for ${total},` +
+      ` valid until ${dateFmt(q.validUntil)}:\n${pdfUrl}\n\nRegards,\n${sign}`,
+  });
+});
+
+/** Called when staff open the pre-filled email or WhatsApp message, so the quotation and lead show it was sent. */
+router.post('/:id/shared', write, async (req, res) => {
+  const id = parseId(req.params.id);
+  const body = z.object({ channel: z.enum(['email', 'whatsapp']), to: z.string().trim().min(1).max(200) }).parse(req.body);
+  const q = await getDetail(id);
+  if (q.status === 'CONVERTED') throw badRequest('This quotation is already converted to an order');
+  const how = body.channel === 'email' ? 'emailed' : 'shared on WhatsApp';
+  await recordSent(q, `Quotation ${q.number} ${how} to ${body.to}`, req.user!.id);
+  audit(req.user!.id, body.channel === 'email' ? 'EMAIL' : 'WHATSAPP', 'Quotation', id, { to: body.to });
+  res.json(await getDetail(id));
+});
+
+/** No login: the customer opens this from the link in their WhatsApp message. Mounted at /api/public/quotations. */
+export const publicQuotationRoutes = Router();
+publicQuotationRoutes.use(rateLimit({ windowMs: 60_000, limit: 30, standardHeaders: 'draft-7', legacyHeaders: false }));
+publicQuotationRoutes.get('/:id/:token', async (req, res) => {
+  const id = Number(req.params.id);
+  if (!Number.isInteger(id) || id <= 0 || !verifyShareToken('quotation', id, String(req.params.token))) throw notFound('Quotation');
+  const quote = await prisma.quotation.findUnique({ where: { id }, include: detailInclude() });
+  if (!quote) throw notFound('Quotation');
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${pdfFileName(quote.number)}"`);
+  res.setHeader('Cache-Control', 'private, no-store');
+  res.setHeader('X-Robots-Tag', 'noindex');
+  res.send(await quotationPdf(quote));
 });
 
 export default router;

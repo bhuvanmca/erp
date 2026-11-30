@@ -20,6 +20,9 @@ export const config = {
   uploadDir: process.env.UPLOAD_DIR ?? './uploads',
   // Browsers drop Secure cookies over plain http, so set COOKIE_SECURE=false while testing on http://<pi-ip>.
   cookieSecure: process.env.COOKIE_SECURE ? process.env.COOKIE_SECURE === 'true' : env === 'production',
+  // Address customers open shared links on, e.g. https://bhuvan.example.ts.net (no trailing slash).
+  // Empty = use whatever address the staff member has the ERP open on.
+  publicUrl: (process.env.PUBLIC_URL ?? '').trim().replace(/\/+$/, ''),
 };
 
 if (config.isProd && (config.jwtAccessSecret.length < 32 || config.jwtRefreshSecret.length < 32)) {

@@ -11,7 +11,7 @@ import roleRoutes from './modules/roles/routes';
 import settingsRoutes from './modules/settings/routes';
 import { categoryRoutes, productRoutes, customerRoutes, supplierRoutes, warehouseRoutes } from './modules/masters/routes';
 import leadRoutes from './modules/leads/routes';
-import quotationRoutes from './modules/quotations/routes';
+import quotationRoutes, { publicQuotationRoutes } from './modules/quotations/routes';
 import orderRoutes from './modules/orders/routes';
 import inventoryRoutes from './modules/inventory/routes';
 import purchaseRoutes from './modules/purchase/routes';
@@ -32,6 +32,8 @@ export function createApp() {
   });
 
   app.use('/api/auth', authRoutes);
+  // Customer-facing links (signed token in the URL instead of a login)
+  app.use('/api/public/quotations', publicQuotationRoutes);
 
   const api = express.Router();
   api.use(requireAuth);

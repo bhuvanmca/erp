@@ -1,6 +1,8 @@
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Alert, App, Button, Card, Col, Descriptions, Dropdown, Popconfirm, Row, Space, Spin, Table } from 'antd';
-import { CheckOutlined, CopyOutlined, DeleteOutlined, DownOutlined, EditOutlined, FilePdfOutlined, SendOutlined, ShoppingCartOutlined } from '@ant-design/icons';
+import { useState } from 'react';
+import { CheckOutlined, CopyOutlined, DeleteOutlined, DownOutlined, EditOutlined, FilePdfOutlined, MailOutlined, SendOutlined, ShoppingCartOutlined, WhatsAppOutlined } from '@ant-design/icons';
+import { SendQuotationModal, type SendChannel } from './SendQuotation';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, openPdf } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
@@ -69,6 +71,7 @@ export default function QuotationView() {
   const { message } = App.useApp();
   const navigate = useNavigate();
   const qc = useQueryClient();
+  const [sendVia, setSendVia] = useState<SendChannel | null>(null);
   const { data: q, isLoading } = useQuery({ queryKey: ['quotation', id], queryFn: async () => (await api.get(`/quotations/${id}`)).data });
 
   const onErr = (e: unknown) => message.error(errorMessage(e));
@@ -140,10 +143,21 @@ export default function QuotationView() {
                 Edit
               </Button>
             )}
-            {w && q.status === 'DRAFT' && (
-              <Button icon={<SendOutlined />} onClick={() => setStatus.mutate('SENT')}>
-                Mark sent
-              </Button>
+            {w && ['DRAFT', 'SENT', 'APPROVED'].includes(q.status) && (
+              <Dropdown
+                menu={{
+                  items: [
+                    { key: 'email', icon: <MailOutlined />, label: 'Email (PDF link)' },
+                    { key: 'whatsapp', icon: <WhatsAppOutlined />, label: 'WhatsApp (PDF link)' },
+                    ...(q.status === 'DRAFT' ? [{ type: 'divider' as const }, { key: 'mark', label: 'Mark sent (sent some other way)' }] : []),
+                  ],
+                  onClick: ({ key }) => (key === 'mark' ? setStatus.mutate('SENT') : setSendVia(key as SendChannel)),
+                }}
+              >
+                <Button type={q.status === 'DRAFT' ? 'primary' : 'default'} icon={<SendOutlined />}>
+                  Send <DownOutlined />
+                </Button>
+              </Dropdown>
             )}
             {can('quotations:approve') && ['DRAFT', 'SENT'].includes(q.status) && (
               <Button icon={<CheckOutlined />} onClick={() => setStatus.mutate('APPROVED')}>
@@ -177,6 +191,7 @@ export default function QuotationView() {
           </>
         }
       />
+      <SendQuotationModal quoteId={id} channel={sendVia} onClose={() => setSendVia(null)} onSent={refresh} />
       {expired && <Alert type="warning" showIcon message="This quotation is past its validity date. Revise it before sending again." style={{ marginBottom: 16 }} />}
       {q.salesOrder && (
         <Alert type="success" showIcon style={{ marginBottom: 16 }} message={<>Converted to sales order <Link to={`/orders/${q.salesOrder.id}`}>{q.salesOrder.number}</Link></>} />
@@ -186,7 +201,8 @@ export default function QuotationView() {
           <Card size="small" title="Customer">
             <Descriptions size="small" column={1}>
               <Descriptions.Item label="Name">{q.customer.name}</Descriptions.Item>
-              <Descriptions.Item label="Phone">{q.customer.phone}</Descriptions.Item>
+              <Descriptions.Item label="Phone">{q.lead?.phone || q.customer.phone}</Descriptions.Item>
+              {(q.lead?.email || q.customer.email) && <Descriptions.Item label="Email">{q.lead?.email || q.customer.email}</Descriptions.Item>}
               <Descriptions.Item label="Address">{[q.customer.address, q.customer.city, q.customer.stateName].filter(Boolean).join(', ')}</Descriptions.Item>
               {q.customer.gstin && <Descriptions.Item label="GSTIN">{q.customer.gstin}</Descriptions.Item>}
             </Descriptions>

@@ -119,6 +119,20 @@ docker compose logs tunnel | grep -i "registered tunnel connection"
 Open `https://erp.<your-domain>`. With `COOKIE_SECURE=true`, use the https address on the LAN too: sign-in does not stick on `http://192.168.1.36`.
 To turn the tunnel off, remove `COMPOSE_PROFILES=tunnel`, then run `docker compose stop tunnel && docker compose up -d`.
 
+## 8. Sending quotations by email and WhatsApp (free)
+
+On a quotation, **Send → Email** opens a new email (in Gmail, or the device's mail app) and **Send → WhatsApp** opens a WhatsApp chat. Both are filled in with the lead's email or mobile number, a message, and a link to the quotation PDF; staff check it and press Send in their own app. If the lead has no email or phone, the customer's is used. Opening a send marks a draft quotation *Sent*, moves the lead to *Quoted* and adds a follow-up note.
+
+Nothing is sent by the server, so there is no mail account or API to set up and it costs nothing. The PDF link only works if customers can reach the ERP: with Tailscale, that needs `tailscale funnel` (section 7). Set the public address in `.env` so links use it even when staff open the ERP on `http://192.168.1.36`:
+
+```bash
+cd ~/erp
+nano .env        # add:  PUBLIC_URL=https://<pi-name>.<tailnet>.ts.net
+docker compose up -d
+```
+
+Each link opens only that one quotation and cannot be guessed. Changing `JWT_ACCESS_SECRET` disables all links sent so far.
+
 ## Useful commands
 
 ```bash
