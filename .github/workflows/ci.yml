@@ -1,5 +1,4 @@
-# Checks every push and pull request. The Pi deploys a commit on main only after this passes
-# (see deploy/auto-deploy.sh).
+# Checks every push and pull request. Deploying to the Pi is manual (deploy/DEPLOY.md section 5).
 name: CI
 
 on:
