@@ -54,11 +54,30 @@ Then go to **Administration → Company settings** and enter your company name, 
 
 ## 5. Updating to a new version
 
+With automatic deployment (below) set up, just push to `main`. To update by hand:
+
 ```bash
 cd ~/erp
 git pull                              # or copy the new files again
 docker compose up -d --build          # migrations run automatically on start
 ```
+
+### Automatic deployment (CI/CD)
+
+Every push and pull request runs **CI** on GitHub (`.github/workflows/ci.yml`): typecheck, tests and build; results are on the repository's **Actions** tab.
+The Pi deploys itself: every 5 minutes `deploy/auto-deploy.sh` checks whether `main` has a new commit whose CI passed. If so, it backs up the database to `backups/predeploy-*.sql.gz` (keeps 5), pulls, rebuilds and checks the app answers. A commit with failed CI is skipped. Nothing on the Pi is opened to GitHub, so this is safe with a public repository.
+
+Turn it on once, on the Pi (the user must be able to run `docker` without sudo):
+
+```bash
+cd ~/erp
+git pull
+chmod +x deploy/auto-deploy.sh
+(crontab -l 2>/dev/null; echo "*/5 * * * * $HOME/erp/deploy/auto-deploy.sh >> $HOME/erp/deploy.log 2>&1") | crontab -
+```
+
+`tail -f ~/erp/deploy.log` shows what it did. `./deploy/auto-deploy.sh --force` deploys the latest `main` straight away without waiting for CI.
+Don't edit or commit files directly on the Pi: if its copy differs from GitHub, it stops deploying and logs why.
 
 ## 6. Backups
 
