@@ -14,8 +14,6 @@ The whole ERP runs as three containers:
 # Docker and the compose plugin (skip if `docker compose version` already works)
 sudo apt update && sudo apt install -y docker.io docker-compose-v2 git
 sudo usermod -aG docker $USER      # log out and back in afterwards
-
-# Optional: put PostgreSQL on an SSD instead of the SD card (much faster, far longer life)
 ```
 
 ## 2. Get the code onto the Pi
@@ -70,12 +68,43 @@ chmod +x deploy/backup.sh
 (crontab -l 2>/dev/null; echo "30 2 * * * cd $HOME/erp && ./deploy/backup.sh >> backups/backup.log 2>&1") | crontab -
 ```
 
-Copy the `backups/` folder off the Pi regularly (another PC, USB drive or cloud). A backup on the same SD card is lost with the card.
+A backup on the same SD card is lost with the card, so also copy the `backups/` folder off the Pi: to a USB stick (below), another PC or the cloud.
 
-Restore a dump:
+### Copy backups to a USB stick every night
+
+The stick is used as it is (FAT32 or exFAT, as sold), so its existing files stay and it still opens on a Windows PC. Plug it into the Pi, then find it with `lsblk -f`; it is usually `sda1` (check the size with `lsblk -o NAME,SIZE,MODEL`).
+
+Mount it at `/mnt/usb` on every boot (`nofail` lets the Pi boot without it; `uid`/`gid` must match `id -u` and `id -g`, normally 1000):
+
+```bash
+sudo mkdir -p /mnt/usb
+echo "UUID=$(sudo blkid -s UUID -o value /dev/sda1) /mnt/usb vfat defaults,nofail,uid=1000,gid=1000,umask=022 0 0" | sudo tee -a /etc/fstab
+sudo systemctl daemon-reload
+sudo mount -a
+mkdir -p /mnt/usb/erp-backups
+df -h /mnt/usb            # must show /dev/sda1 with the stick's size, not the SD card
+```
+
+For an exFAT stick, write `exfat` instead of `vfat`. Replace the nightly backup job with one that also mirrors `backups/` to the stick, so the stick holds the same 14 latest dumps. `mountpoint -q` skips the copy when the stick is unplugged, so files never land on the SD card by mistake:
+
+```bash
+(crontab -l 2>/dev/null | grep -v deploy/backup.sh; echo '30 2 * * * cd $HOME/erp && ./deploy/backup.sh >> backups/backup.log 2>&1 && mountpoint -q /mnt/usb && rsync -rt --modify-window=1 --delete backups/ /mnt/usb/erp-backups/') | crontab -
+crontab -l                # check the line is there
+```
+
+Test it once:
+
+```bash
+cd ~/erp && ./deploy/backup.sh && rsync -rt --modify-window=1 --delete backups/ /mnt/usb/erp-backups/ && ls -lh /mnt/usb/erp-backups/
+```
+
+Leave the stick plugged in. Before unplugging it, run `sudo umount /mnt/usb`; after plugging it back in, run `sudo mount -a` and the next night's run catches up. A flash drive is fine for backups, but don't move the database onto one: constant database writes wear it out like an SD card.
+
+### Restore a dump
 
 ```bash
 gunzip -c backups/erp-YYYYMMDD-HHMM.sql.gz | docker compose exec -T db psql -U erp -d erp
+# or from the stick:  gunzip -c /mnt/usb/erp-backups/erp-YYYYMMDD-HHMM.sql.gz | docker compose exec -T db psql -U erp -d erp
 ```
 
 ## 7. Reaching it from outside your network (when ready)
