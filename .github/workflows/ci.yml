@@ -24,9 +24,9 @@ jobs:
       JWT_REFRESH_SECRET: ci-only-refresh-secret-not-used-anywhere-else
       DATABASE_URL: postgresql://ci:ci@localhost:5432/ci?schema=public
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v5
 
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
