@@ -23,7 +23,7 @@ mkdir -p ~/erp && cd ~/erp
 # either clone your repository…
 git clone <your-repo-url> .
 # …or copy it from your PC (run on the PC, inside the project folder):
-#   tar --exclude=node_modules --exclude=dist --exclude=.git -czf - . | ssh bhuvan@192.168.1.36 "mkdir -p ~/erp && tar -xzf - -C ~/erp"
+#   tar --exclude=node_modules --exclude=dist --exclude=.git -czf - . | ssh bhuvan@192.168.1.35 "mkdir -p ~/erp && tar -xzf - -C ~/erp"
 ```
 
 ## 3. Configure secrets
@@ -47,7 +47,7 @@ docker compose ps                     # all three should be "running" / api "hea
 docker compose exec api npm run db:seed   # first time only: roles, admin user, settings
 ```
 
-Open `http://192.168.1.36` from any device on the same network and sign in with the admin email/password from `.env`.
+Open `http://192.168.1.35` from any device on the same network and sign in with the admin email/password from `.env`.
 Then go to **Administration → Company settings** and enter your company name, GSTIN, state and bank details.
 
 ## 5. Updating to a new version
@@ -147,14 +147,14 @@ docker compose up -d
 docker compose logs tunnel | grep -i "registered tunnel connection"
 ```
 
-Open `https://erp.<your-domain>`. With `COOKIE_SECURE=true`, use the https address on the LAN too: sign-in does not stick on `http://192.168.1.36`.
+Open `https://erp.<your-domain>`. With `COOKIE_SECURE=true`, use the https address on the LAN too: sign-in does not stick on `http://192.168.1.35`.
 To turn the tunnel off, remove `COMPOSE_PROFILES=tunnel`, then run `docker compose stop tunnel && docker compose up -d`.
 
 ## 8. Sending quotations by email and WhatsApp (free)
 
 On a quotation, **Send → Email** opens a new email (in Gmail, or the device's mail app) and **Send → WhatsApp** opens a WhatsApp chat. Both are filled in with the lead's email or mobile number, a message, and a link to the quotation PDF; staff check it and press Send in their own app. If the lead has no email or phone, the customer's is used. Opening a send marks a draft quotation *Sent*, moves the lead to *Quoted* and adds a follow-up note.
 
-Nothing is sent by the server, so there is no mail account or API to set up and it costs nothing. The PDF link only works if customers can reach the ERP: with Tailscale, that needs `tailscale funnel` (section 7). Set the public address in `.env` so links use it even when staff open the ERP on `http://192.168.1.36`:
+Nothing is sent by the server, so there is no mail account or API to set up and it costs nothing. The PDF link only works if customers can reach the ERP: with Tailscale, that needs `tailscale funnel` (section 7). Set the public address in `.env` so links use it even when staff open the ERP on `http://192.168.1.35`:
 
 ```bash
 cd ~/erp
@@ -163,6 +163,44 @@ docker compose up -d
 ```
 
 Each link opens only that one quotation and cannot be guessed. Changing `JWT_ACCESS_SECRET` disables all links sent so far.
+
+## 9. Keeping it running
+
+The ERP is a server: staff and customers' quotation links need it on day and night. If the Pi is off, nobody can reach it.
+
+**Do not switch the Pi off.** Do not run `poweroff`/`shutdown` on it and do not unplug it.
+If it needs a restart, use `sudo reboot`: it is back by itself in about 2 minutes.
+After a power cut it starts by itself, and so do Docker, the three containers, Tailscale and the public link.
+
+### One-time setup (do all of these)
+
+1. **Reserve the Pi's address in the router.** In the router's DHCP settings (often *LAN → DHCP → Address reservation* or *Static lease*),
+   tie the Pi's MAC address `dc:a6:32:d4:0a:f8` to `192.168.1.35`. Without this the address changes after a power cut
+   (it was .40, then .36, now .35) and `http://192.168.1.35` and SSH stop working.
+2. **Turn off Tailscale key expiry.** At [login.tailscale.com](https://login.tailscale.com/admin/machines) → Machines → the Pi → ⋯ → *Disable key expiry*.
+   Otherwise Tailscale signs the Pi out every 180 days and the public link goes down until someone runs `sudo tailscale up`.
+3. **Install the watchdog** (already done on the current Pi; repeat after reinstalling the OS):
+   ```bash
+   cd ~/erp && sudo ./deploy/install-watchdog.sh
+   ```
+   Every 5 minutes it checks the ERP, Tailscale, the public link and free disk space, and repairs what it can
+   (see [watchdog.sh](watchdog.sh)). It also turns on the Pi's hardware watchdog (reboots if the system freezes)
+   and caps log sizes so they cannot fill the SD card.
+4. **Recommended: a small UPS** (a mini DC UPS for the Pi and the router). Power cuts take the ERP offline, and losing power
+   in the middle of a database write can corrupt the SD card.
+5. **Optional: outage alerts by email.** A free monitor such as UptimeRobot can check
+   `https://<pi-name>.<tailnet>.ts.net/api/health` every 5 minutes and email you when it stops answering.
+
+### When it cannot be reached
+
+```bash
+ping 192.168.1.35                                  # from a PC on the same network: is the Pi on?
+ssh bhuvan@192.168.1.35
+journalctl --list-boots | tail -3                  # did it restart or switch off? (last column = when it went down)
+journalctl -u erp-watchdog --since today           # what the watchdog found and repaired
+cd ~/erp && docker compose ps                      # all three running, api "healthy"?
+tailscale status && sudo tailscale funnel status   # "Funnel on"? If "Logged out": sudo tailscale up
+```
 
 ## Useful commands
 
