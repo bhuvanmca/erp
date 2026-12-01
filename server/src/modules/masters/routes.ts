@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { jsonMeta } from '../../lib/zod';
 import { crudRouter } from './crud';
+import { phoneSchema } from '../../lib/phone';
 
 const opt = z.string().trim().optional().nullable();
 const optNum = z.number().nonnegative().optional().nullable();
@@ -14,7 +15,7 @@ const gstin = z
   .optional()
   .nullable()
   .or(z.literal('').transform(() => null));
-const phone = z.string().trim().regex(/^(\+91[- ]?)?[0-9]{10}$/, 'Enter a 10-digit mobile number');
+const phone = phoneSchema;
 
 export const categorySchema = z.object({
   name: z.string().trim().min(2),

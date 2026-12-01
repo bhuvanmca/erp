@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { badRequest, paging, parseId, str } from '../../lib/http';
+import { phoneSearchDigits } from '../../lib/phone';
 import { nextNumber } from '../../lib/numbering';
 import { audit } from '../../lib/audit';
 import { r3 } from '../../lib/money';
@@ -35,7 +36,7 @@ router.get('/', read, async (req, res) => {
       { number: { contains: q, mode: 'insensitive' } },
       { subject: { contains: q, mode: 'insensitive' } },
       { customer: { name: { contains: q, mode: 'insensitive' } } },
-      { customer: { phone: { contains: q } } },
+      { customer: { phone: { contains: phoneSearchDigits(q) ?? q } } },
     ];
   }
   const status = str(req.query.status);

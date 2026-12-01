@@ -9,6 +9,7 @@ const LABELS: Record<string, string> = {
   WALK_IN: 'Walk-in',
   RCC: 'RCC roof',
   BOS: 'Balance of system',
+  CALL_BACK: 'Call back later',
 };
 
 export const STATUS_COLORS: Record<string, string> = {
@@ -42,12 +43,18 @@ export const STATUS_COLORS: Record<string, string> = {
   TRANSFER_IN: 'cyan',
   TRANSFER_OUT: 'geekblue',
   RETURN: 'purple',
+  ANSWERED: 'green',
+  NOT_ANSWERED: 'orange',
+  NOT_REACHABLE: 'red',
+  CALL_BACK: 'blue',
 };
 
 export const options = (values: string[]) => values.map((v) => ({ value: v, label: label(v) }));
 
 export const LEAD_SOURCES = ['WALK_IN', 'REFERRAL', 'WEBSITE', 'SOCIAL_MEDIA', 'PHONE_CALL', 'CAMPAIGN', 'DEALER', 'OTHER'];
 export const LEAD_STATUSES = ['NEW', 'CONTACTED', 'QUALIFIED', 'QUOTED', 'WON', 'LOST'];
+export const CALL_OUTCOMES = ['ANSWERED', 'NOT_ANSWERED', 'NOT_REACHABLE', 'CALL_BACK'];
+export const LOST_REASONS = ['Not interested', 'Price too high', 'Chose a competitor', 'Not reachable', 'Postponed / not now', 'No suitable roof'];
 export const CUSTOMER_TYPES = ['RESIDENTIAL', 'COMMERCIAL', 'INDUSTRIAL', 'AGRICULTURAL', 'INSTITUTIONAL', 'GOVERNMENT'];
 export const QUOTE_STATUSES = ['DRAFT', 'SENT', 'APPROVED', 'REJECTED', 'EXPIRED', 'CONVERTED'];
 export const ORDER_STATUSES = ['CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];

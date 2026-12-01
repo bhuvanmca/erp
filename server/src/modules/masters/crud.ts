@@ -2,6 +2,7 @@ import { Router } from 'express';
 import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { paging, parseId, str } from '../../lib/http';
+import { phoneSearchDigits } from '../../lib/phone';
 import { audit } from '../../lib/audit';
 import { requirePermission } from '../../middleware/auth';
 
@@ -31,7 +32,11 @@ export function crudRouter(o: CrudOptions) {
     const { page, pageSize, skip, take } = paging(req.query);
     const q = str(req.query.q);
     const where: Record<string, unknown> = {};
-    if (q) where.OR = o.searchFields.map((f) => ({ [f]: { contains: q, mode: 'insensitive' } }));
+    if (q) {
+      // phones are stored as +91XXXXXXXXXX, so "94422 75499" is searched as its digits
+      const digits = phoneSearchDigits(q);
+      where.OR = o.searchFields.map((f) => ({ [f]: { contains: f === 'phone' && digits ? digits : q, mode: 'insensitive' } }));
+    }
     if (o.softDelete && req.query.active !== undefined) where.active = req.query.active === 'true';
     for (const spec of o.filterFields ?? []) {
       const [f, kind] = spec.split(':');

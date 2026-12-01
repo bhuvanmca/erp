@@ -19,7 +19,7 @@ router.get('/', async (req, res) => {
     endOfToday.setHours(23, 59, 59, 999);
     const [open, newThisMonth, dueToday, byStatus] = await Promise.all([
       prisma.lead.count({ where: { ...scope, status: { notIn: ['WON', 'LOST'] } } }),
-      prisma.lead.count({ where: { ...scope, createdAt: { gte: monthStart() } } }),
+      prisma.lead.count({ where: { ...scope, enquiryDate: { gte: monthStart() } } }),
       prisma.lead.count({ where: { ...scope, status: { notIn: ['WON', 'LOST'] }, nextFollowUpAt: { lte: endOfToday } } }),
       prisma.lead.groupBy({ by: ['status'], where: scope, _count: true }),
     ]);

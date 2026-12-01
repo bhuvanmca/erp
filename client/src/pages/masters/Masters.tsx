@@ -4,7 +4,7 @@ import { StateSelect } from '../../components/common';
 import { useAuth } from '../../auth/AuthContext';
 import { CUSTOMER_TYPES, label, options } from '../../lib/labels';
 import { stateName } from '../../lib/states';
-import { date } from '../../lib/format';
+import { date, normalizePhone, phone } from '../../lib/format';
 
 const activeTag = (v: boolean) => (v ? <Tag color="green">Active</Tag> : <Tag>Inactive</Tag>);
 const withState = (v: any) => ({ ...v, stateName: stateName(v.stateCode) });
@@ -159,7 +159,7 @@ export function Customers() {
       )}
       columns={[
         { title: 'Name', dataIndex: 'name' },
-        { title: 'Phone', dataIndex: 'phone' },
+        { title: 'Phone', dataIndex: 'phone', render: phone },
         { title: 'City', dataIndex: 'city' },
         { title: 'State', dataIndex: 'stateName' },
         { title: 'Type', dataIndex: 'customerType', render: label },
@@ -179,7 +179,7 @@ export function Customers() {
             </Form.Item>
           </Col>
           <Col xs={24} md={12}>
-            <Form.Item name="phone" label="Mobile" rules={[{ required: true, pattern: /^(\+91[- ]?)?[0-9]{10}$/, message: '10-digit mobile number' }]}>
+            <Form.Item name="phone" label="Mobile" rules={[{ required: true, validator: async (_, v) => { if (!normalizePhone(v)) throw new Error('10-digit mobile number'); } }]}>
               <Input />
             </Form.Item>
           </Col>

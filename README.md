@@ -2,12 +2,13 @@
 
 Web-based ERP for a trading / installation business, with an optional **Solar** module for solar panel sales and installation companies.
 
-**Core:** role-based users, company settings, products and categories, customers, suppliers, warehouses, leads with follow-ups,
+**Core:** role-based users, company settings, products and categories, customers, suppliers, warehouses, leads with call history and
+duplicate-number warnings (importable from the office's enquiry spreadsheet: Leads → Import from Excel),
 GST quotations (CGST+SGST or IGST, PDF, approval, revisions), sales orders, material issue, stock ledger with serial numbers,
 purchase orders and goods receipt, and a dashboard.
 
 **Solar add-on** (Settings → Add-on modules): system sizing from the monthly electricity bill, auto bill-of-materials,
-site surveys, PM Surya Ghar subsidy estimate, solar details on quotes, orders and PDFs, and kW dashboards.
+EB details and site location on leads, site surveys, PM Surya Ghar subsidy estimate, solar details on quotes, orders and PDFs, and kW dashboards.
 
 | Part | Tech |
 |------|------|

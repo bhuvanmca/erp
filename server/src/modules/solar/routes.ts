@@ -1,6 +1,7 @@
 import { Router } from 'express';
 import { z } from 'zod';
-import { prisma } from '../../lib/prisma';
+import type { Lead, Prisma } from '@prisma/client';
+import { prisma, type Tx } from '../../lib/prisma';
 import { parseId } from '../../lib/http';
 import { audit } from '../../lib/audit';
 import { r2 } from '../../lib/money';
@@ -100,11 +101,21 @@ router.get('/leads/:leadId/surveys', requirePermission('leads:read', 'leads:writ
   );
 });
 
+/** A survey's EB number is copied to the lead when the lead does not have one yet. */
+async function copyEbNumber(tx: Tx, lead: Lead, ebConsumerNo: string | null | undefined) {
+  if (!ebConsumerNo) return;
+  const meta = (lead.meta && typeof lead.meta === 'object' && !Array.isArray(lead.meta) ? lead.meta : {}) as Prisma.JsonObject;
+  const solar = (meta.solar && typeof meta.solar === 'object' && !Array.isArray(meta.solar) ? meta.solar : {}) as Prisma.JsonObject;
+  if (solar.ebConsumerNo) return;
+  await tx.lead.update({ where: { id: lead.id }, data: { meta: { ...meta, solar: { ...solar, ebConsumerNo } } } });
+}
+
 router.post('/leads/:leadId/surveys', requirePermission('leads:write'), async (req, res) => {
   const lead = await loadLead(req, parseId(req.params.leadId));
   const data = surveySchema.parse(req.body);
   const survey = await prisma.$transaction(async (tx) => {
     const s = await tx.solarSurvey.create({ data: { ...data, leadId: lead.id } });
+    await copyEbNumber(tx, lead, data.ebConsumerNo);
     if (['NEW', 'CONTACTED'].includes(lead.status) || data.completedAt) {
       await tx.lead.update({ where: { id: lead.id }, data: { status: data.completedAt ? 'QUALIFIED' : 'CONTACTED' } });
     }
@@ -121,6 +132,7 @@ router.put('/surveys/:id', requirePermission('leads:write'), async (req, res) =>
   const data = surveySchema.partial().parse(req.body);
   const survey = await prisma.$transaction(async (tx) => {
     const s = await tx.solarSurvey.update({ where: { id }, data });
+    await copyEbNumber(tx, lead, data.ebConsumerNo);
     if (data.completedAt && ['NEW', 'CONTACTED'].includes(lead.status)) {
       await tx.lead.update({ where: { id: lead.id }, data: { status: 'QUALIFIED' } });
     }

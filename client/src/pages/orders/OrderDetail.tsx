@@ -6,7 +6,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, type Paged } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { PageHeader, StatusTag, WarehouseSelect } from '../../components/common';
-import { date, qty } from '../../lib/format';
+import { date, phone, qty } from '../../lib/format';
 import { DocTotals, SolarSummary, itemColumns } from '../quotations/QuotationView';
 
 /** Multi-select of in-stock serial numbers for one product at one warehouse. */
@@ -164,7 +164,7 @@ export default function OrderDetail() {
           <Card size="small" title="Customer">
             <Descriptions size="small" column={1}>
               <Descriptions.Item label="Name">{o.customer.name}</Descriptions.Item>
-              <Descriptions.Item label="Phone">{o.customer.phone}</Descriptions.Item>
+              <Descriptions.Item label="Phone">{phone(o.customer.phone)}</Descriptions.Item>
               <Descriptions.Item label="Address">{[o.customer.address, o.customer.city, o.customer.stateName].filter(Boolean).join(', ')}</Descriptions.Item>
             </Descriptions>
           </Card>

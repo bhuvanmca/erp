@@ -18,3 +18,19 @@ export function inrShort(v: unknown) {
   if (Math.abs(n) >= 1e5) return `₹${(n / 1e5).toFixed(2)} L`;
   return inr0(n);
 }
+
+/** Same rule as the server's normalizePhone: "+91 94422 75499", "09442275499" → "+919442275499"; null if not 10 digits. */
+export function normalizePhone(raw: unknown): string | null {
+  if (raw == null) return null;
+  let d = String(raw).replace(/\D/g, '');
+  if (d.length === 12 && d.startsWith('91')) d = d.slice(2);
+  else if (d.length === 11 && d.startsWith('0')) d = d.slice(1);
+  return d.length === 10 ? `+91${d}` : null;
+}
+
+/** "+919442275499" → "+91 94422 75499" for display; other values are shown as stored. */
+export function phone(v: unknown) {
+  const s = v == null ? '' : String(v);
+  const m = /^\+91(\d{5})(\d{5})$/.exec(s);
+  return m ? `+91 ${m[1]} ${m[2]}` : s;
+}

@@ -7,7 +7,7 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, openPdf } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { PageHeader, StatusTag } from '../../components/common';
-import { date, dateTime, inr, qty } from '../../lib/format';
+import { date, dateTime, inr, phone, qty } from '../../lib/format';
 import { label } from '../../lib/labels';
 
 /** Totals block shared by quotation and order views. */
@@ -201,7 +201,7 @@ export default function QuotationView() {
           <Card size="small" title="Customer">
             <Descriptions size="small" column={1}>
               <Descriptions.Item label="Name">{q.customer.name}</Descriptions.Item>
-              <Descriptions.Item label="Phone">{q.lead?.phone || q.customer.phone}</Descriptions.Item>
+              <Descriptions.Item label="Phone">{phone(q.lead?.phone || q.customer.phone)}</Descriptions.Item>
               {(q.lead?.email || q.customer.email) && <Descriptions.Item label="Email">{q.lead?.email || q.customer.email}</Descriptions.Item>}
               <Descriptions.Item label="Address">{[q.customer.address, q.customer.city, q.customer.stateName].filter(Boolean).join(', ')}</Descriptions.Item>
               {q.customer.gstin && <Descriptions.Item label="GSTIN">{q.customer.gstin}</Descriptions.Item>}

@@ -13,7 +13,7 @@ const SHADING = ['NONE', 'PARTIAL', 'HEAVY'];
 const num = (v: unknown) => (v == null ? null : Number(v));
 
 /** Site surveys for a lead (solar add-on). */
-export default function SolarSurveys({ leadId, canWrite }: { leadId: number; canWrite: boolean }) {
+export default function SolarSurveys({ leadId, canWrite, ebConsumerNo }: { leadId: number; canWrite: boolean; ebConsumerNo?: string }) {
   const { message } = App.useApp();
   const qc = useQueryClient();
   const [form] = Form.useForm();
@@ -49,7 +49,7 @@ export default function SolarSurveys({ leadId, canWrite }: { leadId: number; can
             sanctionedLoadKw: num(s.sanctionedLoadKw),
             recommendedKw: num(s.recommendedKw),
           }
-        : { scheduledAt: dayjs().add(1, 'day').hour(10).minute(0) },
+        : { scheduledAt: dayjs().add(1, 'day').hour(10).minute(0), ebConsumerNo },
     );
     setOpen(true);
   };

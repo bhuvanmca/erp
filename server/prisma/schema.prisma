@@ -224,14 +224,15 @@ enum LeadStatus {
 model Lead {
   id             Int          @id @default(autoincrement())
   number         String       @unique
-  name           String
-  phone          String
+  name           String? // often unknown at the first call; required before quoting
+  phone          String // stored as +91XXXXXXXXXX (see lib/phone.ts)
   email          String?
   address        String?
   city           String?
   stateCode      String?
   stateName      String?
   source         LeadSource   @default(OTHER)
+  referredBy     String?
   status         LeadStatus   @default(NEW)
   customerType   CustomerType @default(RESIDENTIAL)
   requirement    String?
@@ -239,7 +240,8 @@ model Lead {
   notes          String?
   lostReason     String?
   nextFollowUpAt DateTime?
-  meta           Json? // add-on fields, e.g. { solar: { monthlyUnits, requiredKw } }
+  enquiryDate    DateTime     @default(now()) // when the customer first enquired; may be earlier than createdAt
+  meta           Json? // add-on fields, e.g. { solar: { monthlyUnits, requiredKw, avgBill, ebConsumerNo, ebOffice, lat, lng } }
   assignedToId   Int?
   assignedTo     User?        @relation("LeadAssignee", fields: [assignedToId], references: [id])
   customerId     Int?
@@ -254,16 +256,26 @@ model Lead {
 
   @@index([status])
   @@index([phone])
+  @@index([enquiryDate])
+}
+
+enum CallOutcome {
+  ANSWERED
+  NOT_ANSWERED
+  NOT_REACHABLE // switched off / out of coverage
+  CALL_BACK // customer asked us to call later
 }
 
 model LeadFollowUp {
-  id          Int       @id @default(autoincrement())
+  id          Int          @id @default(autoincrement())
   leadId      Int
-  lead        Lead      @relation(fields: [leadId], references: [id], onDelete: Cascade)
-  note        String
+  lead        Lead         @relation(fields: [leadId], references: [id], onDelete: Cascade)
+  note        String       @default("")
+  outcome     CallOutcome?
+  contactedAt DateTime     @default(now()) // when the call or visit happened; may be earlier than createdAt
   nextAt      DateTime?
   createdById Int?
-  createdAt   DateTime  @default(now())
+  createdAt   DateTime     @default(now())
 }
 
 enum QuoteStatus {
