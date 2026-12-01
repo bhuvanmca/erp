@@ -4,6 +4,7 @@
 #
 # - erp-watchdog.timer: runs deploy/watchdog.sh every 5 minutes (see that file for what it repairs)
 # - hardware watchdog: the Pi reboots itself if the operating system freezes
+# - poweroff/shutdown/halt ask for confirmation (deploy/confirm-poweroff.sh); reboot does not
 # - log size limits: Docker container logs 3 x 10 MB each, system journal 300 MB,
 #   so logs cannot fill the SD card
 set -euo pipefail
@@ -38,6 +39,10 @@ WantedBy=timers.target
 EOF
 systemctl daemon-reload
 systemctl enable --now erp-watchdog.timer
+
+echo "== Confirmation before poweroff / shutdown / halt"
+install -m 755 "$HERE/confirm-poweroff.sh" /usr/local/sbin/erp-confirm-poweroff
+for cmd in poweroff shutdown halt; do ln -sfn erp-confirm-poweroff "/usr/local/sbin/$cmd"; done
 
 echo "== Hardware watchdog (reboot if the system freezes)"
 mkdir -p /etc/systemd/system.conf.d

@@ -172,6 +172,11 @@ The ERP is a server: staff and customers' quotation links need it on day and nig
 If it needs a restart, use `sudo reboot`: it is back by itself in about 2 minutes.
 After a power cut it starts by itself, and so do Docker, the three containers, Tailscale and the public link.
 
+To prevent accidents, `poweroff`, `shutdown` and `halt` on the Pi explain this and ask you to type `OFF` first
+(also with `sudo`). Without a terminal, e.g. `ssh pi poweroff` or from a script, they refuse;
+to really switch off that way, run `sudo ERP_ALLOW_POWEROFF=1 poweroff`. `reboot` and `shutdown -r` are not affected.
+(`systemctl poweroff` is not guarded.)
+
 ### One-time setup (do all of these)
 
 1. **Reserve the Pi's address in the router.** In the router's DHCP settings (often *LAN → DHCP → Address reservation* or *Static lease*),
@@ -184,8 +189,8 @@ After a power cut it starts by itself, and so do Docker, the three containers, T
    cd ~/erp && sudo ./deploy/install-watchdog.sh
    ```
    Every 5 minutes it checks the ERP, Tailscale, the public link and free disk space, and repairs what it can
-   (see [watchdog.sh](watchdog.sh)). It also turns on the Pi's hardware watchdog (reboots if the system freezes)
-   and caps log sizes so they cannot fill the SD card.
+   (see [watchdog.sh](watchdog.sh)). It also turns on the Pi's hardware watchdog (reboots if the system freezes),
+   caps log sizes so they cannot fill the SD card, and installs the power-off confirmation ([confirm-poweroff.sh](confirm-poweroff.sh)).
 4. **Recommended: a small UPS** (a mini DC UPS for the Pi and the router). Power cuts take the ERP offline, and losing power
    in the middle of a database write can corrupt the SD card.
 5. **Optional: outage alerts by email.** A free monitor such as UptimeRobot can check
