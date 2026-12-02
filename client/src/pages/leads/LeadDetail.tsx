@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { App, Button, Card, Col, DatePicker, Descriptions, Form, Input, Modal, Radio, Row, Select, Space, Spin, Table, Tag, Timeline, Typography } from 'antd';
-import { EditOutlined, FileAddOutlined } from '@ant-design/icons';
+import { EditOutlined, FileAddOutlined, IdcardOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import dayjs from 'dayjs';
 import { api, errorMessage } from '../../api/client';
@@ -11,6 +11,7 @@ import { date, dateTime, inr, phone } from '../../lib/format';
 import { CALL_OUTCOMES, LEAD_STATUSES, LOST_REASONS, STATUS_COLORS, label, options } from '../../lib/labels';
 import { LeadFields, leadFormValues, leadPayload, mapsUrl } from './LeadList';
 import SolarSurveys from '../../modules/solar/SolarSurveys';
+import CustomerEdit from './CustomerEdit';
 
 export default function LeadDetail() {
   const id = Number(useParams().id);
@@ -22,6 +23,7 @@ export default function LeadDetail() {
   const [fuForm] = Form.useForm();
   const [editOpen, setEditOpen] = useState(false);
   const [lostOpen, setLostOpen] = useState(false);
+  const [customerOpen, setCustomerOpen] = useState(false);
   const [lostReason, setLostReason] = useState('');
   const canWrite = can('leads:write');
   const solar = hasFeature('solar');
@@ -78,30 +80,37 @@ export default function LeadDetail() {
         }
         sub={`${lead.number} · enquiry ${date(lead.enquiryDate)}`}
         extra={
-          canWrite && (
-            <>
-              <Select
-                value={lead.status}
-                style={{ width: 150 }}
-                options={options(LEAD_STATUSES)}
-                onChange={(status) => (status === 'LOST' ? setLostOpen(true) : update.mutate({ status }))}
-              />
-              <Button
-                icon={<EditOutlined />}
-                onClick={() => {
-                  editForm.setFieldsValue(leadFormValues(lead));
-                  setEditOpen(true);
-                }}
-              >
-                Edit
+          <>
+            {lead.customer && can('customers:write') && (
+              <Button icon={<IdcardOutlined />} onClick={() => setCustomerOpen(true)}>
+                Edit customer
               </Button>
-              {can('quotations:write') && !closed && (
-                <Button type="primary" icon={<FileAddOutlined />} loading={quote.isPending} onClick={() => quote.mutate()}>
-                  Create quotation
+            )}
+            {canWrite && (
+              <>
+                <Select
+                  value={lead.status}
+                  style={{ width: 150 }}
+                  options={options(LEAD_STATUSES)}
+                  onChange={(status) => (status === 'LOST' ? setLostOpen(true) : update.mutate({ status }))}
+                />
+                <Button
+                  icon={<EditOutlined />}
+                  onClick={() => {
+                    editForm.setFieldsValue(leadFormValues(lead));
+                    setEditOpen(true);
+                  }}
+                >
+                  Edit
                 </Button>
-              )}
-            </>
-          )
+                {can('quotations:write') && !closed && (
+                  <Button type="primary" icon={<FileAddOutlined />} loading={quote.isPending} onClick={() => quote.mutate()}>
+                    Create quotation
+                  </Button>
+                )}
+              </>
+            )}
+          </>
         }
       />
       <Row gutter={[16, 16]}>
@@ -251,6 +260,7 @@ export default function LeadDetail() {
         </Space>
         <Input.TextArea rows={3} placeholder="Reason (price, competitor, not interested…)" value={lostReason} onChange={(e) => setLostReason(e.target.value)} />
       </Modal>
+      {customerOpen && lead.customer && <CustomerEdit customer={lead.customer} solar={solar} onClose={() => setCustomerOpen(false)} />}
     </>
   );
 }
