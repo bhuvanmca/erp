@@ -299,7 +299,7 @@ export default function LeadList() {
               style={{ minWidth: 180 }}
               value={status}
               onChange={(v) => { setPage(1); setStatus(v); }}
-              options={options(LEAD_STATUSES)}
+              options={options(LEAD_STATUSES.filter((s) => s !== 'LOST'))}
             />
             <Input.Search allowClear placeholder="Name, phone, number, town" onSearch={(v) => { setPage(1); setQ(v); }} style={{ width: 240 }} />
             {can('leads:write') && (

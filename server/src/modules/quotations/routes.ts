@@ -170,6 +170,8 @@ router.post('/:id/status', read, async (req, res) => {
       data: { status, ...(status === 'APPROVED' ? { approvedById: req.user!.id, approvedAt: new Date() } : {}) },
     });
     if (q.leadId && (status === 'SENT' || status === 'APPROVED')) await markLeadQuoted(tx, q.leadId);
+    if (q.leadId && status === 'REJECTED') await archiveLead(tx, q.leadId, q.id, q.number);
+    if (q.leadId && q.status === 'REJECTED') await reopenLead(tx, q.leadId);
   });
   audit(req.user!.id, 'STATUS', 'Quotation', id, { from: q.status, to: status });
   res.json(await getDetail(id));
@@ -213,6 +215,7 @@ router.post('/:id/revise', write, async (req, res) => {
     });
     for (const ext of salesDocExtensions) await ext.copyQuotation(tx, old.id, q.id);
     if (!['REJECTED', 'EXPIRED'].includes(old.status)) await tx.quotation.update({ where: { id: old.id }, data: { status: 'EXPIRED' } });
+    if (old.leadId) await reopenLead(tx, old.leadId); // revising means the customer is talking again
     return q.id;
   });
   audit(req.user!.id, 'REVISE', 'Quotation', id, { newId });
@@ -276,6 +279,24 @@ const pdfFileName = (number: string) => `${number.replace(/[/\\]/g, '-')}.pdf`;
 
 function markLeadQuoted(tx: Tx, leadId: number) {
   return tx.lead.updateMany({ where: { id: leadId, status: { notIn: ['WON', 'LOST'] } }, data: { status: 'QUOTED' } });
+}
+
+/**
+ * The customer rejected a quotation: the lead goes to the archive (LOST), unless another quotation
+ * for it is still open or it has already been won.
+ */
+async function archiveLead(tx: Tx, leadId: number, quoteId: number, number: string) {
+  const open = await tx.quotation.count({ where: { leadId, id: { not: quoteId }, status: { in: ['DRAFT', 'SENT', 'APPROVED'] } } });
+  if (open) return;
+  await tx.lead.updateMany({
+    where: { id: leadId, status: { notIn: ['WON', 'LOST'] } },
+    data: { status: 'LOST', lostReason: `Quotation ${number} rejected`, nextFollowUpAt: null },
+  });
+}
+
+/** A rejected quotation was reopened or revised: an archived lead comes back as QUOTED. */
+function reopenLead(tx: Tx, leadId: number) {
+  return tx.lead.updateMany({ where: { id: leadId, status: 'LOST' }, data: { status: 'QUOTED', lostReason: null } });
 }
 
 /** After sending: a draft becomes SENT, the lead moves to QUOTED and gets a follow-up note. */

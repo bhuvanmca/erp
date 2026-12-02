@@ -18,7 +18,7 @@ const NAV: Item[] = [
       { key: '/leads', label: 'Leads', perms: ['leads:read', 'leads:write'] },
       { key: '/quotations', label: 'Quotations', perms: ['quotations:read', 'quotations:write'] },
       { key: '/orders', label: 'Sales orders', perms: ['orders:read', 'orders:write'] },
-      { key: '/customers', label: 'Customers', perms: ['customers:read', 'customers:write'] },
+      { key: '/archive', label: 'Archive', perms: ['leads:read', 'leads:write'] },
     ],
   },
   {

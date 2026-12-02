@@ -9,9 +9,10 @@ import Users from './pages/admin/Users';
 import Roles from './pages/admin/Roles';
 import Settings from './pages/admin/Settings';
 import Products from './pages/masters/Products';
-import { Categories, Customers, Suppliers, Warehouses } from './pages/masters/Masters';
+import { Categories, Suppliers, Warehouses } from './pages/masters/Masters';
 import LeadList from './pages/leads/LeadList';
 import LeadDetail from './pages/leads/LeadDetail';
+import Archive from './pages/leads/Archive';
 import QuotationList from './pages/quotations/QuotationList';
 import QuotationEditor from './pages/quotations/QuotationEditor';
 import QuotationView from './pages/quotations/QuotationView';
@@ -68,7 +69,8 @@ export default function App() {
         <Route path="orders" element={g(['orders:read', 'orders:write'], <OrderList />)} />
         <Route path="orders/new" element={g(['orders:write'], <OrderEditor />)} />
         <Route path="orders/:id" element={g(['orders:read', 'orders:write'], <OrderDetail />)} />
-        <Route path="customers" element={g(['customers:read', 'customers:write'], <Customers />)} />
+        <Route path="archive" element={g(['leads:read', 'leads:write'], <Archive />)} />
+        <Route path="customers" element={<Navigate to="/archive" replace />} />
         <Route path="inventory/stock" element={g(['inventory:read', 'inventory:write'], <Stock />)} />
         <Route path="inventory/movements" element={g(['inventory:read', 'inventory:write'], <Movements />)} />
         <Route path="inventory/serials" element={g(['inventory:read', 'inventory:write'], <Serials />)} />

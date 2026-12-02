@@ -75,6 +75,8 @@ router.get('/', read, async (req, res) => {
       ],
     });
   }
+  // Lost leads (the customer said no) live in the archive, not the working list.
+  and.push(req.query.archived === 'true' ? { status: 'LOST' } : { status: { not: 'LOST' } });
   const status = str(req.query.status);
   if (status) and.push({ status: { in: status.split(',') as Prisma.EnumLeadStatusFilter['in'] } });
   const assignedToId = str(req.query.assignedToId);
@@ -89,8 +91,11 @@ router.get('/', read, async (req, res) => {
       where,
       skip,
       take,
-      orderBy: [{ enquiryDate: 'desc' }, { id: 'desc' }],
-      include: { assignedTo: { select: { id: true, name: true } } },
+      orderBy: req.query.archived === 'true' ? [{ updatedAt: 'desc' }, { id: 'desc' }] : [{ enquiryDate: 'desc' }, { id: 'desc' }],
+      include: {
+        assignedTo: { select: { id: true, name: true } },
+        quotations: { select: { id: true, number: true, status: true, grandTotal: true }, orderBy: { id: 'desc' }, take: 1 },
+      },
     }),
     prisma.lead.count({ where }),
   ]);
@@ -279,6 +284,19 @@ router.post('/:id/follow-ups', write, async (req, res) => {
     prisma.lead.update({ where: { id: lead.id }, data: { nextFollowUpAt: body.nextAt ?? null, ...(status ? { status } : {}) } }),
   ]);
   res.status(201).json(followUp);
+});
+
+/** Brings an archived (lost) lead back to the working list. */
+router.post('/:id/restore', write, async (req, res) => {
+  const lead = await loadLead(req, parseId(req.params.id));
+  if (lead.status !== 'LOST') throw badRequest('Only archived leads can be restored');
+  const quoted = await prisma.quotation.count({ where: { leadId: lead.id } });
+  const restored = await prisma.lead.update({
+    where: { id: lead.id },
+    data: { status: quoted ? 'QUOTED' : 'CONTACTED', lostReason: null },
+  });
+  audit(req.user!.id, 'RESTORE', 'Lead', lead.id, { from: 'LOST', to: restored.status });
+  res.json(restored);
 });
 
 /** Creates (or returns) the customer record for a lead so it can be quoted. */
