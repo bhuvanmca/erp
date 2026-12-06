@@ -19,6 +19,7 @@ import QuotationView from './pages/quotations/QuotationView';
 import OrderList from './pages/orders/OrderList';
 import OrderEditor from './pages/orders/OrderEditor';
 import OrderDetail from './pages/orders/OrderDetail';
+import ExecutionDashboard from './pages/execution/ExecutionDashboard';
 import { DataCollections, Installations, MaterialOrders, PostInstallations, SiteVisits, Warranties } from './pages/execution/Stages';
 import Stock from './pages/inventory/Stock';
 import Movements from './pages/inventory/Movements';
@@ -73,6 +74,8 @@ export default function App() {
         <Route path="orders/:id" element={g(['orders:read', 'orders:write'], <OrderDetail />)} />
         <Route path="archive" element={g(['leads:read', 'leads:write'], <Archive />)} />
         <Route path="customers" element={<Navigate to="/archive" replace />} />
+        <Route path="execution" element={<Navigate to="/execution/dashboard" replace />} />
+        <Route path="execution/dashboard" element={g(EXEC, <ExecutionDashboard />)} />
         <Route path="execution/site-visits" element={g(EXEC, <SiteVisits />)} />
         <Route path="execution/data-collections" element={g(EXEC, <DataCollections />)} />
         <Route path="execution/material-orders" element={g(EXEC, <MaterialOrders />)} />

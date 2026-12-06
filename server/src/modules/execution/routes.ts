@@ -7,6 +7,7 @@ import { nextNumber } from '../../lib/numbering';
 import { audit } from '../../lib/audit';
 import { warrantyEndDate } from '../../lib/warranty';
 import { requirePermission } from '../../middleware/auth';
+import { OPEN_STATUSES, orderProgress, pipeline, stageState, type Stage, type StageState } from './progress';
 
 /*
  * Execution: the work done for a sales order after the sale.
@@ -244,6 +245,171 @@ const STAGES = {
 };
 
 const router = Router();
+
+/** Reads an ISO time from the query string; the client sends its own local day / month boundaries. */
+const timeParam = (v: unknown, fallback: Date) => {
+  const d = new Date(str(v) ?? '');
+  return Number.isNaN(d.getTime()) ? fallback : d;
+};
+
+const orderSelect = { select: { id: true, number: true, customer: { select: { name: true, city: true } } } };
+const personSelect = { select: { id: true, name: true } };
+
+/**
+ * Execution dashboard: orders still being worked on and where each one has got to,
+ * open and overdue work per stage, and what is coming up in the next two weeks.
+ * An order is in execution while it is not cancelled and its post installation is not done,
+ * and it is either open (confirmed / in progress) or already has execution records.
+ */
+router.get('/dashboard', read, async (req, res) => {
+  const serverToday = new Date();
+  serverToday.setHours(0, 0, 0, 0);
+  const dayStart = timeParam(req.query.dayStart, serverToday);
+  const monthStart = timeParam(req.query.monthStart, new Date(serverToday.getFullYear(), serverToday.getMonth(), 1));
+  const DAY = 86_400_000;
+  const horizon = new Date(dayStart.getTime() + 15 * DAY); // today + the next 14 days
+
+  const statusOnly = { select: { status: true } };
+  const orders = await prisma.salesOrder.findMany({
+    where: {
+      status: { not: 'CANCELLED' },
+      postInstallations: { none: { status: 'DONE' } },
+      OR: [
+        { status: { in: ['CONFIRMED', 'IN_PROGRESS'] } },
+        { siteVisits: { some: {} } },
+        { dataCollections: { some: {} } },
+        { materialOrders: { some: {} } },
+        { installations: { some: {} } },
+        { postInstallations: { some: {} } },
+        { warranties: { some: {} } },
+      ],
+    },
+    orderBy: { orderDate: 'asc' },
+    take: 500,
+    select: {
+      id: true,
+      number: true,
+      orderDate: true,
+      status: true,
+      customer: { select: { name: true, city: true } },
+      siteVisits: statusOnly,
+      dataCollections: statusOnly,
+      materialOrders: statusOnly,
+      installations: statusOnly,
+      postInstallations: statusOnly,
+      warranties: { select: { id: true } },
+    },
+  });
+
+  const rows = orders.map((o) => {
+    const states: Record<Stage, StageState> = {
+      'site-visits': stageState('site-visits', o.siteVisits.map((r) => r.status)),
+      'data-collections': stageState('data-collections', o.dataCollections.map((r) => r.status)),
+      'material-orders': stageState('material-orders', o.materialOrders.map((r) => r.status)),
+      installations: stageState('installations', o.installations.map((r) => r.status)),
+      'post-installations': stageState('post-installations', o.postInstallations.map((r) => r.status)),
+      warranties: stageState('warranties', o.warranties.map(() => null)),
+    };
+    return {
+      id: o.id,
+      number: o.number,
+      orderDate: o.orderDate,
+      status: o.status,
+      customer: o.customer,
+      states,
+      ...orderProgress(states),
+    };
+  });
+
+  // Open and overdue records per stage. A record is overdue when it is still open and its date has passed;
+  // for material orders that is the expected delivery date.
+  // the open statuses are valid values of each model's own status enum
+  const open = (stage: keyof typeof OPEN_STATUSES) => ({ status: { in: OPEN_STATUSES[stage] as never[] } });
+  const before = (field: string) => ({ [field]: { lt: dayStart } });
+  const [stageCounts, upcomingLists, installedThisMonth, warrantiesExpiring] = await Promise.all([
+    Promise.all([
+      Promise.all([prisma.siteVisit.count({ where: open('site-visits') }), prisma.siteVisit.count({ where: { ...open('site-visits'), ...before('visitDate') } })]),
+      Promise.all([prisma.dataCollection.count({ where: open('data-collections') }), prisma.dataCollection.count({ where: { ...open('data-collections'), ...before('collectedDate') } })]),
+      Promise.all([prisma.materialOrder.count({ where: open('material-orders') }), prisma.materialOrder.count({ where: { ...open('material-orders'), ...before('expectedDate') } })]),
+      Promise.all([prisma.installation.count({ where: open('installations') }), prisma.installation.count({ where: { ...open('installations'), ...before('startDate') } })]),
+      Promise.all([prisma.postInstallation.count({ where: open('post-installations') }), prisma.postInstallation.count({ where: { ...open('post-installations'), ...before('inspectionDate') } })]),
+    ]),
+    Promise.all([
+      prisma.siteVisit.findMany({
+        where: { ...open('site-visits'), visitDate: { lt: horizon } },
+        orderBy: { visitDate: 'asc' },
+        take: 50,
+        select: { id: true, number: true, status: true, visitDate: true, salesOrder: orderSelect, assignedTo: personSelect },
+      }),
+      prisma.dataCollection.findMany({
+        where: { ...open('data-collections'), collectedDate: { lt: horizon } },
+        orderBy: { collectedDate: 'asc' },
+        take: 50,
+        select: { id: true, number: true, status: true, collectedDate: true, salesOrder: orderSelect, assignedTo: personSelect },
+      }),
+      prisma.materialOrder.findMany({
+        where: { ...open('material-orders'), expectedDate: { lt: horizon } },
+        orderBy: { expectedDate: 'asc' },
+        take: 50,
+        select: { id: true, number: true, status: true, expectedDate: true, salesOrder: orderSelect, assignedTo: personSelect },
+      }),
+      prisma.installation.findMany({
+        where: { ...open('installations'), startDate: { lt: horizon } },
+        orderBy: { startDate: 'asc' },
+        take: 50,
+        select: { id: true, number: true, status: true, startDate: true, salesOrder: orderSelect, assignedTo: personSelect },
+      }),
+      prisma.postInstallation.findMany({
+        where: { ...open('post-installations'), inspectionDate: { lt: horizon } },
+        orderBy: { inspectionDate: 'asc' },
+        take: 50,
+        select: { id: true, number: true, status: true, inspectionDate: true, salesOrder: orderSelect, assignedTo: personSelect },
+      }),
+    ]),
+    prisma.installation.count({
+      where: { status: 'DONE', OR: [{ completedDate: { gte: monthStart } }, { completedDate: null, updatedAt: { gte: monthStart } }] },
+    }),
+    prisma.warranty.count({ where: { endDate: { gte: dayStart, lt: new Date(dayStart.getTime() + 30 * DAY) } } }),
+  ]);
+
+  const stageKeys = ['site-visits', 'data-collections', 'material-orders', 'installations', 'post-installations'] as const;
+  const stages = stageKeys.map((stage, i) => ({ stage, open: stageCounts[i][0], overdue: stageCounts[i][1] }));
+
+  const dateFields = ['visitDate', 'collectedDate', 'expectedDate', 'startDate', 'inspectionDate'] as const;
+  const upcoming = upcomingLists
+    .flatMap((list, i) =>
+      list.map((r) => {
+        const date = (r as unknown as Record<string, Date>)[dateFields[i]];
+        return {
+          stage: stageKeys[i],
+          id: r.id,
+          number: r.number,
+          status: r.status,
+          date,
+          overdue: date < dayStart,
+          salesOrder: r.salesOrder,
+          assignedTo: r.assignedTo,
+        };
+      }),
+    )
+    .sort((a, b) => a.date.getTime() - b.date.getTime())
+    .slice(0, 60);
+
+  res.json({
+    tiles: {
+      inExecution: rows.length,
+      notStarted: rows.filter((r) => r.current === null).length,
+      overdue: stages.reduce((a, s) => a + s.overdue, 0),
+      materialsPending: stages.find((s) => s.stage === 'material-orders')!.open,
+      installedThisMonth,
+      warrantiesExpiring,
+    },
+    pipeline: pipeline(rows.map((r) => r.current)),
+    stages,
+    orders: rows,
+    upcoming,
+  });
+});
 
 /** Progress of one sales order through the six stages, for the order page. */
 router.get('/orders/:orderId/summary', read, async (req, res) => {
