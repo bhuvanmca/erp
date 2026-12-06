@@ -24,7 +24,6 @@ const NAV: Item[] = [
   {
     key: 'execution', label: 'Execution', icon: <ToolOutlined />,
     children: [
-      { key: '/execution/dashboard', label: 'Dashboard', perms: ['execution:read', 'execution:write'] },
       { key: '/execution/site-visits', label: 'Site visit', perms: ['execution:read', 'execution:write'] },
       { key: '/execution/data-collections', label: 'Data collection', perms: ['execution:read', 'execution:write'] },
       { key: '/execution/material-orders', label: 'Material order', perms: ['execution:read', 'execution:write'] },

@@ -1,24 +1,22 @@
 import { Link } from 'react-router-dom';
 import { Card, Table, Tag } from 'antd';
 import { useQuery } from '@tanstack/react-query';
-import dayjs from 'dayjs';
 import { api } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
-import { StatusTag } from '../../components/common';
 import { date } from '../../lib/format';
 
-type Summary = Record<string, { count: number; latest: Record<string, any> | null }>;
+type Summary = Record<string, { count: number; latest: { id: number; number: string; createdAt: string } | null }>;
 
-const STAGES: { stage: string; label: string; dateField: string }[] = [
-  { stage: 'site-visits', label: 'Site visit', dateField: 'visitDate' },
-  { stage: 'data-collections', label: 'Data collection', dateField: 'collectedDate' },
-  { stage: 'material-orders', label: 'Material order', dateField: 'orderDate' },
-  { stage: 'installations', label: 'Installation', dateField: 'startDate' },
-  { stage: 'post-installations', label: 'Post installation', dateField: 'inspectionDate' },
-  { stage: 'warranties', label: 'Warranty details', dateField: 'endDate' },
+const STAGES: { stage: string; label: string }[] = [
+  { stage: 'site-visits', label: 'Site visit' },
+  { stage: 'data-collections', label: 'Data collection' },
+  { stage: 'material-orders', label: 'Material order' },
+  { stage: 'installations', label: 'Installation' },
+  { stage: 'post-installations', label: 'Post installation' },
+  { stage: 'warranties', label: 'Warranty details' },
 ];
 
-/** The order's progress through the six Execution stages, with links to each stage's records. */
+/** How many records each Execution stage has for this order, with links to the stage pages. */
 export default function ExecutionCard({ orderId }: { orderId: number }) {
   const { can } = useAuth();
   const allowed = can('execution:read', 'execution:write');
@@ -38,33 +36,17 @@ export default function ExecutionCard({ orderId }: { orderId: number }) {
         loading={isLoading}
         dataSource={STAGES}
         columns={[
-          { title: 'Stage', dataIndex: 'label' },
-          { title: 'Records', key: 'count', align: 'right', render: (_, s) => data?.[s.stage]?.count ?? '' },
+          { title: 'Stage', dataIndex: 'label', render: (v, s) => <Link to={`/execution/${s.stage}`}>{v}</Link> },
+          {
+            title: 'Records',
+            key: 'count',
+            render: (_, s) => {
+              const n = data?.[s.stage]?.count;
+              return n == null ? '' : n ? n : <Tag>None yet</Tag>;
+            },
+          },
           { title: 'Latest', key: 'number', render: (_, s) => data?.[s.stage]?.latest?.number ?? '' },
-          {
-            title: 'Date',
-            key: 'date',
-            render: (_, s) => {
-              const v = data?.[s.stage]?.latest?.[s.dateField];
-              return v ? (s.stage === 'warranties' ? `Ends ${date(v)}` : date(v)) : '';
-            },
-          },
-          {
-            title: 'Status',
-            key: 'status',
-            render: (_, s) => {
-              const latest = data?.[s.stage]?.latest;
-              if (!latest) return <Tag>Not started</Tag>;
-              if (s.stage === 'warranties')
-                return dayjs(latest.endDate).isBefore(dayjs(), 'day') ? <Tag color="red">Expired</Tag> : <Tag color="green">Active</Tag>;
-              return <StatusTag value={latest.status} />;
-            },
-          },
-          {
-            title: '',
-            key: 'open',
-            render: (_, s) => <Link to={`/execution/${s.stage}?salesOrderId=${orderId}`}>{data?.[s.stage]?.count ? 'View' : 'Add'}</Link>,
-          },
+          { title: 'Added', key: 'date', render: (_, s) => date(data?.[s.stage]?.latest?.createdAt) },
         ]}
       />
     </Card>

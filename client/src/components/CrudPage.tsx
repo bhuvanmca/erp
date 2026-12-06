@@ -26,10 +26,6 @@ export interface CrudPageProps {
   /** extra filter controls; receives and updates the query params */
   filters?: (params: Record<string, any>, set: (p: Record<string, any>) => void) => ReactNode;
   modalWidth?: number;
-  /** query params applied from the start, e.g. a filter taken from the URL */
-  initialParams?: Record<string, any>;
-  /** shown above the table, e.g. to say which filter is active */
-  banner?: ReactNode;
 }
 
 export default function CrudPage(p: CrudPageProps) {
@@ -40,7 +36,7 @@ export default function CrudPage(p: CrudPageProps) {
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(20);
   const [q, setQ] = useState('');
-  const [extra, setExtra] = useState<Record<string, any>>(p.initialParams ?? {});
+  const [extra, setExtra] = useState<Record<string, any>>({});
   const [editing, setEditing] = useState<any | null>(null);
   const [open, setOpen] = useState(false);
   const canWrite = can(`${p.perm}:write`);
@@ -134,7 +130,6 @@ export default function CrudPage(p: CrudPageProps) {
           </>
         }
       />
-      {p.banner}
       <Table
         rowKey="id"
         size="middle"
