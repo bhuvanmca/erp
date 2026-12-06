@@ -8,6 +8,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { PageHeader, StatusTag, WarehouseSelect } from '../../components/common';
 import { date, phone, qty } from '../../lib/format';
 import { DocTotals, SolarSummary, itemColumns } from '../quotations/QuotationView';
+import ExecutionCard from '../execution/ExecutionCard';
 
 /** Multi-select of in-stock serial numbers for one product at one warehouse. */
 export function SerialPicker({ productId, warehouseId, value, onChange }: { productId: number; warehouseId?: number; value?: string[]; onChange?: (v: string[]) => void }) {
@@ -210,6 +211,7 @@ export default function OrderDetail() {
         />
         <DocTotals doc={o} />
       </Card>
+      <ExecutionCard orderId={o.id} />
       {o.serials?.length > 0 && (
         <Card size="small" title={`Serial numbers issued (${o.serials.length})`} style={{ marginTop: 16 }}>
           <Space wrap>

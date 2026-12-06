@@ -19,6 +19,11 @@ export const PERMISSIONS: { module: string; label: string; actions: { key: strin
     actions: [{ key: 'quotations:read', label: 'View' }, { key: 'quotations:write', label: 'Create / edit' }, { key: 'quotations:approve', label: 'Approve' }],
   },
   { module: 'orders', label: 'Sales orders', actions: [{ key: 'orders:read', label: 'View' }, { key: 'orders:write', label: 'Manage' }] },
+  {
+    module: 'execution',
+    label: 'Execution (site visit to warranty)',
+    actions: [{ key: 'execution:read', label: 'View' }, { key: 'execution:write', label: 'Manage' }],
+  },
   { module: 'inventory', label: 'Inventory', actions: [{ key: 'inventory:read', label: 'View' }, { key: 'inventory:write', label: 'Adjust / transfer' }] },
   {
     module: 'purchase',
@@ -35,7 +40,7 @@ export const DEFAULT_ROLES: { name: string; description: string; permissions: st
     name: 'Sales',
     description: 'Leads, surveys, quotations and orders',
     permissions: ['dashboard:read', 'products:read', 'customers:read', 'customers:write', 'leads:read', 'leads:write',
-      'quotations:read', 'quotations:write', 'orders:read', 'orders:write', 'inventory:read', 'warehouses:read'],
+      'quotations:read', 'quotations:write', 'orders:read', 'orders:write', 'execution:read', 'inventory:read', 'warehouses:read'],
   },
   {
     name: 'Store Keeper',
@@ -47,16 +52,20 @@ export const DEFAULT_ROLES: { name: string; description: string; permissions: st
     name: 'Project Manager',
     description: 'Installation projects and teams',
     permissions: ['dashboard:read', 'products:read', 'customers:read', 'leads:read', 'leads:all', 'quotations:read', 'orders:read',
-      'orders:write', 'inventory:read', 'warehouses:read'],
+      'orders:write', 'execution:read', 'execution:write', 'suppliers:read', 'inventory:read', 'warehouses:read'],
   },
-  { name: 'Technician', description: 'Assigned installation and service jobs', permissions: ['dashboard:read'] },
+  {
+    name: 'Technician',
+    description: 'Assigned installation and service jobs',
+    permissions: ['dashboard:read', 'orders:read', 'execution:read', 'execution:write'],
+  },
   {
     name: 'Accounts',
     description: 'Billing, payments and purchase',
     permissions: ['dashboard:read', 'products:read', 'customers:read', 'suppliers:read', 'suppliers:write', 'quotations:read',
       'quotations:approve', 'orders:read', 'purchase:read', 'purchase:write', 'inventory:read', 'warehouses:read'],
   },
-  { name: 'Service', description: 'After-sales service and AMC', permissions: ['dashboard:read', 'customers:read', 'products:read', 'orders:read'] },
+  { name: 'Service', description: 'After-sales service and AMC', permissions: ['dashboard:read', 'customers:read', 'products:read', 'orders:read', 'execution:read', 'execution:write'] },
 ];
 
 export function hasPermission(granted: string[], needed: string): boolean {

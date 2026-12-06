@@ -3,7 +3,7 @@ import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { App, Avatar, Button, Drawer, Dropdown, Form, Grid, Input, Layout, Menu, Modal, Typography, type MenuProps } from 'antd';
 import {
   AppstoreOutlined, DashboardOutlined, DatabaseOutlined, FileTextOutlined, KeyOutlined, LogoutOutlined, MenuOutlined,
-  SettingOutlined, ShoppingCartOutlined, ShoppingOutlined, TeamOutlined, UserOutlined,
+  SettingOutlined, ShoppingCartOutlined, ShoppingOutlined, TeamOutlined, ToolOutlined, UserOutlined,
 } from '@ant-design/icons';
 import { api, errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
@@ -19,6 +19,17 @@ const NAV: Item[] = [
       { key: '/quotations', label: 'Quotations', perms: ['quotations:read', 'quotations:write'] },
       { key: '/orders', label: 'Sales orders', perms: ['orders:read', 'orders:write'] },
       { key: '/archive', label: 'Archive', perms: ['leads:read', 'leads:write'] },
+    ],
+  },
+  {
+    key: 'execution', label: 'Execution', icon: <ToolOutlined />,
+    children: [
+      { key: '/execution/site-visits', label: 'Site visit', perms: ['execution:read', 'execution:write'] },
+      { key: '/execution/data-collections', label: 'Data collection', perms: ['execution:read', 'execution:write'] },
+      { key: '/execution/material-orders', label: 'Material order', perms: ['execution:read', 'execution:write'] },
+      { key: '/execution/installations', label: 'Installation', perms: ['execution:read', 'execution:write'] },
+      { key: '/execution/post-installations', label: 'Post installation', perms: ['execution:read', 'execution:write'] },
+      { key: '/execution/warranties', label: 'Warranty details', perms: ['execution:read', 'execution:write'] },
     ],
   },
   {
@@ -107,7 +118,7 @@ export default function AppLayout() {
     });
   }, [can, hasFeature]);
 
-  const selected = '/' + location.pathname.split('/').filter(Boolean).slice(0, location.pathname.startsWith('/inventory') || location.pathname.startsWith('/admin') ? 2 : 1).join('/');
+  const selected = '/' + location.pathname.split('/').filter(Boolean).slice(0, ['/inventory', '/admin', '/execution'].some((p) => location.pathname.startsWith(p)) ? 2 : 1).join('/');
   const openGroup = NAV.find((n) => n.children?.some((c) => c.key === selected))?.key;
 
   const menu = (

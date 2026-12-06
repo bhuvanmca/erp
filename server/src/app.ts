@@ -13,6 +13,7 @@ import { categoryRoutes, productRoutes, customerRoutes, supplierRoutes, warehous
 import leadRoutes from './modules/leads/routes';
 import quotationRoutes, { publicQuotationRoutes } from './modules/quotations/routes';
 import orderRoutes from './modules/orders/routes';
+import executionRoutes from './modules/execution/routes';
 import inventoryRoutes from './modules/inventory/routes';
 import purchaseRoutes from './modules/purchase/routes';
 import dashboardRoutes from './modules/dashboard/routes';
@@ -48,6 +49,7 @@ export function createApp() {
   api.use('/leads', leadRoutes);
   api.use('/quotations', quotationRoutes);
   api.use('/orders', orderRoutes);
+  api.use('/execution', executionRoutes);
   api.use('/inventory', inventoryRoutes);
   api.use('/purchase-orders', purchaseRoutes);
   api.use('/dashboard', dashboardRoutes);

@@ -47,6 +47,11 @@ export const STATUS_COLORS: Record<string, string> = {
   NOT_ANSWERED: 'orange',
   NOT_REACHABLE: 'red',
   CALL_BACK: 'blue',
+  PLANNED: 'blue',
+  DONE: 'green',
+  REQUESTED: 'default',
+  DELIVERED: 'green',
+  ACTIVE: 'green',
 };
 
 export const options = (values: string[]) => values.map((v) => ({ value: v, label: label(v) }));
@@ -58,6 +63,9 @@ export const LOST_REASONS = ['Not interested', 'Price too high', 'Chose a compet
 export const CUSTOMER_TYPES = ['RESIDENTIAL', 'COMMERCIAL', 'INDUSTRIAL', 'AGRICULTURAL', 'INSTITUTIONAL', 'GOVERNMENT'];
 export const QUOTE_STATUSES = ['DRAFT', 'SENT', 'APPROVED', 'REJECTED', 'EXPIRED', 'CONVERTED'];
 export const ORDER_STATUSES = ['CONFIRMED', 'IN_PROGRESS', 'COMPLETED', 'CANCELLED'];
+export const EXEC_STATUSES = ['PLANNED', 'IN_PROGRESS', 'DONE', 'CANCELLED'];
+export const MATERIAL_ORDER_STATUSES = ['REQUESTED', 'ORDERED', 'DELIVERED', 'CANCELLED'];
+export const DATA_DOCUMENTS = ['EB bill', 'ID proof (Aadhaar)', 'Address proof', 'Bank passbook', 'Property tax receipt', 'Site photos', 'Roof measurements'];
 export const PO_STATUSES = ['DRAFT', 'ORDERED', 'PARTIAL', 'RECEIVED', 'CANCELLED'];
 export const UNITS = ['Nos', 'Set', 'Pcs', 'kW', 'Mtr', 'Kg', 'Ltr', 'Box', 'Job'];
 export const GST_RATES = [0, 5, 12, 18, 28, 40];

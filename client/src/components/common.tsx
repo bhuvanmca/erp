@@ -66,6 +66,9 @@ export function RemoteSelect({ endpoint, params, toLabel = (r) => r.name, onPick
 export const CustomerSelect = (p: Omit<RemoteProps, 'endpoint'>) => (
   <RemoteSelect endpoint="/customers" toLabel={(c) => `${c.name} · ${c.phone}`} {...p} />
 );
+export const OrderSelect = (p: Omit<RemoteProps, 'endpoint'>) => (
+  <RemoteSelect endpoint="/orders" toLabel={(o) => `${o.number} · ${o.customer?.name ?? ''}`} {...p} />
+);
 export const SupplierSelect = (p: Omit<RemoteProps, 'endpoint'>) => (
   <RemoteSelect endpoint="/suppliers" params={{ active: true }} {...p} />
 );

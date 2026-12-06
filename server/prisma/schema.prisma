@@ -68,6 +68,13 @@ model User {
   assignedLeads Lead[]        @relation("LeadAssignee")
   solarSurveys  SolarSurvey[] @relation("Surveyor")
   auditLogs     AuditLog[]
+
+  siteVisits        SiteVisit[]
+  dataCollections   DataCollection[]
+  materialOrders    MaterialOrder[]
+  installations     Installation[]
+  postInstallations PostInstallation[]
+  warranties        Warranty[]
 }
 
 model Sequence {
@@ -147,6 +154,7 @@ model Product {
   poItems        PurchaseOrderItem[]
   grnItems       GoodsReceiptItem[]
   solarSpec      SolarProductSpec?
+  warranties     Warranty[]
 }
 
 enum CustomerType {
@@ -197,6 +205,7 @@ model Supplier {
   createdAt     DateTime @default(now())
 
   purchaseOrders PurchaseOrder[]
+  materialOrders MaterialOrder[]
 }
 
 // ────────────────────────────────── Sales ───────────────────────────────────
@@ -379,6 +388,13 @@ model SalesOrder {
   items       SalesOrderItem[]
   serials     SerialNumber[]
   solarSystem SolarSystem?
+
+  siteVisits        SiteVisit[]
+  dataCollections   DataCollection[]
+  materialOrders    MaterialOrder[]
+  installations     Installation[]
+  postInstallations PostInstallation[]
+  warranties        Warranty[]
 }
 
 model SalesOrderItem {
@@ -401,6 +417,148 @@ model SalesOrderItem {
   igst        Decimal    @default(0) @db.Decimal(14, 2)
   total       Decimal    @db.Decimal(14, 2)
   sortOrder   Int        @default(0)
+}
+
+// ──────────────────────────────── Execution ─────────────────────────────────
+// Work done for a sales order after the sale: site visit → data collection →
+// material order → installation → post installation → warranty.
+
+enum ExecStatus {
+  PLANNED
+  IN_PROGRESS
+  DONE
+  CANCELLED
+}
+
+enum MaterialOrderStatus {
+  REQUESTED
+  ORDERED
+  DELIVERED
+  CANCELLED
+}
+
+model SiteVisit {
+  id            Int        @id @default(autoincrement())
+  number        String     @unique
+  salesOrderId  Int
+  salesOrder    SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  visitDate     DateTime
+  status        ExecStatus @default(PLANNED)
+  assignedToId  Int?
+  assignedTo    User?      @relation(fields: [assignedToId], references: [id])
+  contactPerson String?
+  findings      String?
+  notes         String?
+  createdById   Int?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([salesOrderId])
+}
+
+model DataCollection {
+  id            Int        @id @default(autoincrement())
+  number        String     @unique
+  salesOrderId  Int
+  salesOrder    SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  collectedDate DateTime
+  status        ExecStatus @default(PLANNED)
+  assignedToId  Int?
+  assignedTo    User?      @relation(fields: [assignedToId], references: [id])
+  documents     String[] // documents received, e.g. EB bill, ID proof, site photos
+  details       String?
+  notes         String?
+  createdById   Int?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([salesOrderId])
+}
+
+model MaterialOrder {
+  id            Int                 @id @default(autoincrement())
+  number        String              @unique
+  salesOrderId  Int
+  salesOrder    SalesOrder          @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  orderDate     DateTime
+  expectedDate  DateTime?
+  deliveredDate DateTime?
+  status        MaterialOrderStatus @default(REQUESTED)
+  supplierId    Int?
+  supplier      Supplier?           @relation(fields: [supplierId], references: [id])
+  materials     String
+  amount        Decimal?            @db.Decimal(14, 2)
+  assignedToId  Int?
+  assignedTo    User?               @relation(fields: [assignedToId], references: [id])
+  notes         String?
+  createdById   Int?
+  createdAt     DateTime            @default(now())
+  updatedAt     DateTime            @updatedAt
+
+  @@index([salesOrderId])
+}
+
+model Installation {
+  id            Int        @id @default(autoincrement())
+  number        String     @unique
+  salesOrderId  Int
+  salesOrder    SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  startDate     DateTime
+  completedDate DateTime?
+  status        ExecStatus @default(PLANNED)
+  assignedToId  Int?
+  assignedTo    User?      @relation(fields: [assignedToId], references: [id])
+  team          String? // crew members
+  notes         String?
+  createdById   Int?
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  @@index([salesOrderId])
+}
+
+model PostInstallation {
+  id               Int        @id @default(autoincrement())
+  number           String     @unique
+  salesOrderId     Int
+  salesOrder       SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  inspectionDate   DateTime
+  status           ExecStatus @default(PLANNED)
+  assignedToId     Int?
+  assignedTo       User?      @relation(fields: [assignedToId], references: [id])
+  handoverDone     Boolean    @default(false)
+  rating           Int? // customer rating 1–5
+  customerFeedback String?
+  notes            String?
+  createdById      Int?
+  createdAt        DateTime   @default(now())
+  updatedAt        DateTime   @updatedAt
+
+  @@index([salesOrderId])
+}
+
+/// Warranty on an item supplied under a sales order. Active / expired is derived from endDate.
+model Warranty {
+  id              Int        @id @default(autoincrement())
+  number          String     @unique
+  salesOrderId    Int
+  salesOrder      SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  productId       Int?
+  product         Product?   @relation(fields: [productId], references: [id])
+  itemDescription String
+  serialNo        String?
+  provider        String? // manufacturer or own company
+  startDate       DateTime
+  endDate         DateTime
+  assignedToId    Int?
+  assignedTo      User?      @relation(fields: [assignedToId], references: [id])
+  notes           String?
+  createdById     Int?
+  createdAt       DateTime   @default(now())
+  updatedAt       DateTime   @updatedAt
+
+  @@index([salesOrderId])
+  @@index([endDate])
 }
 
 // ──────────────────────────────── Inventory ─────────────────────────────────
