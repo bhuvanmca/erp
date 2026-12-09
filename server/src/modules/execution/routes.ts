@@ -3,6 +3,7 @@ import { z } from 'zod';
 import type { OrderStatus } from '@prisma/client';
 import { prisma, type Tx } from '../../lib/prisma';
 import { HttpError, paging, parseId, str } from '../../lib/http';
+import { docWhere, viewFilter } from '../../lib/viewFilter';
 import { phoneSearchDigits } from '../../lib/phone';
 import { nextNumber } from '../../lib/numbering';
 import { audit } from '../../lib/audit';
@@ -54,7 +55,7 @@ const router = Router();
 /** Sales orders with the stages done for each. Cancelled orders are left out unless asked for. */
 router.get('/orders', read, async (req, res) => {
   const { page, pageSize, skip, take } = paging(req.query);
-  const where: Record<string, unknown> = {};
+  const where: Record<string, unknown> = docWhere(viewFilter(req.query), 'orderDate');
   const status = str(req.query.status)?.split(',') as OrderStatus[] | undefined;
   where.status = status ? { in: status } : { not: 'CANCELLED' };
   const q = str(req.query.q);

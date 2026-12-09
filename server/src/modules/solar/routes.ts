@@ -7,6 +7,7 @@ import { audit } from '../../lib/audit';
 import { r2 } from '../../lib/money';
 import { requireFeature } from '../../lib/features';
 import { requirePermission } from '../../middleware/auth';
+import { docWhere, fyRange, viewFilter } from '../../lib/viewFilter';
 import { loadLead } from '../leads/routes';
 import { getSolarSettings, sizeSystem } from './sizing';
 
@@ -143,16 +144,22 @@ router.put('/surveys/:id', requirePermission('leads:write'), async (req, res) =>
 });
 
 // ── Dashboard ──────────────────────────────────────────────────────────────
-router.get('/dashboard', requirePermission('orders:read', 'orders:write', 'quotations:read', 'quotations:write'), async (_req, res) => {
+router.get('/dashboard', requirePermission('orders:read', 'orders:write', 'quotations:read', 'quotations:write'), async (req, res) => {
+  // Narrowed by the header's year and customer-type filters, like the main dashboard.
   const now = new Date();
-  const fyStart = new Date(now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1, 3, 1);
+  const f = viewFilter(req.query);
+  const period = fyRange(f.fy ?? (now.getMonth() >= 3 ? now.getFullYear() : now.getFullYear() - 1));
   const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
   const live = { status: { not: 'CANCELLED' as const } };
+  const orderF = docWhere(f, 'orderDate');
+  const quoteF = docWhere(f, 'quoteDate');
   const [fy, month, pipeline, surveysDue] = await Promise.all([
-    prisma.solarSystem.aggregate({ where: { salesOrder: { ...live, orderDate: { gte: fyStart } } }, _sum: { systemKw: true, subsidyAmount: true }, _count: true }),
-    prisma.solarSystem.aggregate({ where: { salesOrder: { ...live, orderDate: { gte: monthStart } } }, _sum: { systemKw: true }, _count: true }),
-    prisma.solarSystem.aggregate({ where: { quotation: { status: { in: ['SENT', 'APPROVED'] } } }, _sum: { systemKw: true } }),
-    prisma.solarSurvey.count({ where: { completedAt: null, scheduledAt: { lte: new Date(now.getTime() + 7 * 86400000) } } }),
+    prisma.solarSystem.aggregate({ where: { salesOrder: { AND: [live, orderF, { orderDate: period }] } }, _sum: { systemKw: true, subsidyAmount: true }, _count: true }),
+    prisma.solarSystem.aggregate({ where: { salesOrder: { AND: [live, orderF, { orderDate: { gte: monthStart } }] } }, _sum: { systemKw: true }, _count: true }),
+    prisma.solarSystem.aggregate({ where: { quotation: { ...quoteF, status: { in: ['SENT', 'APPROVED'] } } }, _sum: { systemKw: true } }),
+    prisma.solarSurvey.count({
+      where: { completedAt: null, scheduledAt: { lte: new Date(now.getTime() + 7 * 86400000) }, ...(f.customerType ? { lead: { customerType: f.customerType } } : {}) },
+    }),
   ]);
   res.json({
     kwSoldFy: r2(Number(fy._sum.systemKw ?? 0)),

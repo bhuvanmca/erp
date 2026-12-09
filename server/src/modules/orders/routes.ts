@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { badRequest, paging, parseId, str } from '../../lib/http';
+import { docWhere, viewFilter } from '../../lib/viewFilter';
 import { phoneSearchDigits } from '../../lib/phone';
 import { nextNumber } from '../../lib/numbering';
 import { audit } from '../../lib/audit';
@@ -31,7 +32,7 @@ const getDetail = (id: number) => prisma.salesOrder.findUniqueOrThrow({ where: {
 router.get('/', read, async (req, res) => {
   const { page, pageSize, skip, take } = paging(req.query);
   const q = str(req.query.q);
-  const where: Prisma.SalesOrderWhereInput = {};
+  const where: Prisma.SalesOrderWhereInput = docWhere(viewFilter(req.query), 'orderDate');
   if (q) {
     where.OR = [
       { number: { contains: q, mode: 'insensitive' } },

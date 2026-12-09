@@ -7,6 +7,7 @@ import enGB from 'antd/locale/en_GB';
 import dayjs from 'dayjs';
 import 'dayjs/locale/en-gb';
 import { AuthProvider } from './auth/AuthContext';
+import { ViewFilterProvider } from './lib/viewFilter';
 import App from './App';
 import './styles.css';
 
@@ -26,7 +27,9 @@ ReactDOM.createRoot(document.getElementById('root')!).render(
         <QueryClientProvider client={queryClient}>
           <BrowserRouter>
             <AuthProvider>
-              <App />
+              <ViewFilterProvider>
+                <App />
+              </ViewFilterProvider>
             </AuthProvider>
           </BrowserRouter>
         </QueryClientProvider>

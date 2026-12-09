@@ -7,6 +7,7 @@ import { api, errorMessage, type Paged } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { PageHeader, StatusTag } from '../../components/common';
 import { date, inr, phone } from '../../lib/format';
+import { useFilterPageReset, useViewFilter } from '../../lib/viewFilter';
 
 /** Leads the customer walked away from (marked lost, or their quotation was rejected). */
 export default function Archive() {
@@ -15,11 +16,13 @@ export default function Archive() {
   const navigate = useNavigate();
   const qc = useQueryClient();
   const [page, setPage] = useState(1);
+  const vf = useViewFilter();
+  useFilterPageReset(setPage);
   const [q, setQ] = useState('');
 
   const list = useQuery({
-    queryKey: ['/leads', 'archive', { page, q }],
-    queryFn: async () => (await api.get<Paged<any>>('/leads', { params: { page, q: q || undefined, archived: true } })).data,
+    queryKey: ['/leads', 'archive', { page, q, ...vf.params }],
+    queryFn: async () => (await api.get<Paged<any>>('/leads', { params: { page, q: q || undefined, archived: true, ...vf.params } })).data,
     placeholderData: (p) => p,
   });
 

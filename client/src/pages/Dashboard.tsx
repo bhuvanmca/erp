@@ -8,6 +8,7 @@ import { useAuth } from '../auth/AuthContext';
 import { inr, inrShort } from '../lib/format';
 import { PageHeader } from '../components/common';
 import SolarDashboard from '../modules/solar/SolarDashboard';
+import { VIEW_CUSTOMER_TYPES, fyText, useViewFilter } from '../lib/viewFilter';
 
 const Tile = ({ title, value, to, suffix }: { title: string; value: React.ReactNode; to?: string; suffix?: string }) => (
   <Col xs={12} md={8} xl={6}>
@@ -25,15 +26,23 @@ const Tile = ({ title, value, to, suffix }: { title: string; value: React.ReactN
 
 export default function Dashboard() {
   const { user, hasFeature } = useAuth();
-  const { data, isLoading } = useQuery({ queryKey: ['dashboard'], queryFn: async () => (await api.get('/dashboard')).data });
+  const vf = useViewFilter();
+  const { data, isLoading } = useQuery({
+    queryKey: ['dashboard', vf.params],
+    queryFn: async () => (await api.get('/dashboard', { params: vf.params })).data,
+    placeholderData: (p) => p,
+  });
 
   if (isLoading) return <Spin />;
   const d = data ?? {};
   const nothing = !d.leads && !d.quotations && !d.orders && !d.inventory && !d.purchase;
+  const fyName = vf.fy ? fyText(vf.fy) : 'this financial year';
+  const typeName = VIEW_CUSTOMER_TYPES.find((t) => t.value === vf.customerType)?.label;
+  const filtered = [vf.fy ? fyText(vf.fy) : null, typeName ? `${typeName} customers` : null].filter(Boolean).join(' · ');
 
   return (
     <>
-      <PageHeader title={`Welcome, ${user?.name?.split(' ')[0]}`} sub={dayjs().format('dddd, D MMMM YYYY')} />
+      <PageHeader title={`Welcome, ${user?.name?.split(' ')[0]}`} sub={[dayjs().format('dddd, D MMMM YYYY'), filtered && `Showing ${filtered}`].filter(Boolean).join(' · ')} />
       {nothing && <Empty description="Nothing to show for your role yet." />}
       <Row gutter={[12, 12]}>
         {d.leads && (
@@ -47,13 +56,13 @@ export default function Dashboard() {
           <>
             <Tile title="Quotation pipeline" value={inrShort(d.quotations.pipelineValue)} to="/quotations" />
             <Tile title="Quotes awaiting approval" value={d.quotations.awaitingApproval} to="/quotations?status=SENT" />
-            <Tile title="Quote conversion (FY)" value={d.quotations.conversionRate ?? '—'} suffix={d.quotations.conversionRate != null ? '%' : undefined} />
+            <Tile title={vf.fy ? `Quote conversion (${fyText(vf.fy)})` : 'Quote conversion (FY)'} value={d.quotations.conversionRate ?? '—'} suffix={d.quotations.conversionRate != null ? '%' : undefined} />
           </>
         )}
         {d.orders && (
           <>
             <Tile title="Orders this month" value={inrShort(d.orders.monthValue)} to="/orders" />
-            <Tile title="Orders this financial year" value={inrShort(d.orders.fyValue)} />
+            <Tile title={`Orders ${vf.fy ? `in ${fyName}` : fyName}`} value={inrShort(d.orders.fyValue)} />
             <Tile title="Open orders" value={d.orders.open} to="/orders?status=CONFIRMED,IN_PROGRESS" />
           </>
         )}
@@ -69,7 +78,7 @@ export default function Dashboard() {
       {hasFeature('solar') && <SolarDashboard />}
 
       {d.orders && (
-        <Card size="small" style={{ marginTop: 16 }} title="Order value, last 6 months">
+        <Card size="small" style={{ marginTop: 16 }} title={vf.fy ? `Order value by month, ${fyText(vf.fy)}` : 'Order value, last 6 months'}>
           <div style={{ height: 260 }}>
             <ResponsiveContainer>
               <BarChart data={d.orders.monthly.map((m: any) => ({ ...m, label: dayjs(`${m.key}-01`).format('MMM YY') }))}>

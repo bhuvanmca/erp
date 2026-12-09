@@ -8,19 +8,22 @@ import { useAuth } from '../../auth/AuthContext';
 import { PageHeader, StatusTag } from '../../components/common';
 import { date, inr } from '../../lib/format';
 import { QUOTE_STATUSES, options } from '../../lib/labels';
+import { useFilterPageReset, useViewFilter } from '../../lib/viewFilter';
 
 export default function QuotationList() {
   const { can, hasFeature } = useAuth();
   const navigate = useNavigate();
   const [params] = useSearchParams();
   const [page, setPage] = useState(1);
+  const vf = useViewFilter();
+  useFilterPageReset(setPage);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<string[]>(params.get('status')?.split(',') ?? []);
   const solar = hasFeature('solar');
 
   const list = useQuery({
-    queryKey: ['/quotations', { page, q, status }],
-    queryFn: async () => (await api.get<Paged<any>>('/quotations', { params: { page, q, status: status.join(',') || undefined } })).data,
+    queryKey: ['/quotations', { page, q, status, ...vf.params }],
+    queryFn: async () => (await api.get<Paged<any>>('/quotations', { params: { page, q, status: status.join(',') || undefined, ...vf.params } })).data,
     placeholderData: (p) => p,
   });
 

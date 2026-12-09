@@ -11,6 +11,7 @@ import { CUSTOMER_TYPES, LEAD_SOURCES, LEAD_STATUSES, label, options } from '../
 import { date, inr, normalizePhone, phone } from '../../lib/format';
 import { stateName } from '../../lib/states';
 import LeadImport from './LeadImport';
+import { useFilterPageReset, useViewFilter } from '../../lib/viewFilter';
 
 /** Solar fields kept in lead.meta.solar. Every key is always sent, so clearing a box clears the value. */
 const SOLAR_KEYS = ['monthlyUnits', 'avgBill', 'requiredKw', 'ebConsumerNo', 'ebOffice', 'lat', 'lng'] as const;
@@ -260,15 +261,17 @@ export default function LeadList() {
   const [open, setOpen] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [page, setPage] = useState(1);
+  const vf = useViewFilter();
+  useFilterPageReset(setPage);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<string[]>(params.get('status')?.split(',') ?? []);
   const [dueToday, setDueToday] = useState(params.get('due') === 'today');
   const solar = hasFeature('solar');
 
   const list = useQuery({
-    queryKey: ['/leads', { page, q, status, dueToday }],
+    queryKey: ['/leads', { page, q, status, dueToday, ...vf.params }],
     queryFn: async () =>
-      (await api.get<Paged<any>>('/leads', { params: { page, q, status: status.join(',') || undefined, dueToday: dueToday || undefined } })).data,
+      (await api.get<Paged<any>>('/leads', { params: { page, q, status: status.join(',') || undefined, dueToday: dueToday || undefined, ...vf.params } })).data,
     placeholderData: (p) => p,
   });
 

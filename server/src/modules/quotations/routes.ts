@@ -3,6 +3,7 @@ import { Prisma } from '@prisma/client';
 import { z } from 'zod';
 import { prisma, type Tx } from '../../lib/prisma';
 import { badRequest, forbidden, paging, parseId, str } from '../../lib/http';
+import { docWhere, viewFilter } from '../../lib/viewFilter';
 import { phoneSearchDigits } from '../../lib/phone';
 import { nextNumber } from '../../lib/numbering';
 import { audit } from '../../lib/audit';
@@ -59,7 +60,7 @@ async function saveExtensions(tx: Tx, req: Request, quotationId: number) {
 router.get('/', read, async (req, res) => {
   const { page, pageSize, skip, take } = paging(req.query);
   const q = str(req.query.q);
-  const where: Prisma.QuotationWhereInput = {};
+  const where: Prisma.QuotationWhereInput = docWhere(viewFilter(req.query), 'quoteDate');
   if (q) {
     where.OR = [
       { number: { contains: q, mode: 'insensitive' } },

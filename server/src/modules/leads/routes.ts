@@ -4,6 +4,7 @@ import { z } from 'zod';
 import { prisma } from '../../lib/prisma';
 import { jsonMeta } from '../../lib/zod';
 import { badRequest, forbidden, notFound, paging, parseId, str } from '../../lib/http';
+import { leadWhere, viewFilter } from '../../lib/viewFilter';
 import { nextNumber } from '../../lib/numbering';
 import { audit } from '../../lib/audit';
 import { normalizePhone, phoneSchema, phoneSearchDigits } from '../../lib/phone';
@@ -75,6 +76,7 @@ router.get('/', read, async (req, res) => {
       ],
     });
   }
+  and.push(leadWhere(viewFilter(req.query)));
   // Lost leads (the customer said no) live in the archive, not the working list.
   and.push(req.query.archived === 'true' ? { status: 'LOST' } : { status: { not: 'LOST' } });
   const status = str(req.query.status);

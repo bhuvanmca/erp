@@ -7,6 +7,7 @@ import {
 } from '@ant-design/icons';
 import { api, errorMessage } from '../api/client';
 import { useAuth } from '../auth/AuthContext';
+import { ViewFilterBar } from '../lib/viewFilter';
 
 type Item = { key: string; label: string; perms?: string[]; feature?: string; children?: Item[]; icon?: React.ReactNode };
 
@@ -146,27 +147,35 @@ export default function AppLayout() {
       <Layout>
         <Layout.Header style={{ background: '#fff', padding: '0 16px', display: 'flex', alignItems: 'center', justifyContent: 'space-between', height: 56, borderBottom: '1px solid #eee' }}>
           <div>{mobile && <Button type="text" icon={<MenuOutlined />} onClick={() => setDrawer(true)} aria-label="Open menu" />}</div>
-          <Dropdown
-            menu={{
-              items: [
-                { key: 'pw', icon: <KeyOutlined />, label: 'Change password', onClick: () => setPwOpen(true) },
-                { type: 'divider' },
-                { key: 'out', icon: <LogoutOutlined />, label: 'Sign out', onClick: () => logout() },
-              ],
-            }}
-          >
-            <Button type="text" style={{ height: 44 }}>
-              <Avatar size="small" icon={<UserOutlined />} style={{ background: '#1f6feb' }} />
-              <span style={{ marginLeft: 8, lineHeight: 1.2, textAlign: 'left', display: 'inline-block' }}>
-                <Typography.Text strong>{user?.name}</Typography.Text>
-                <br />
-                <Typography.Text type="secondary" style={{ fontSize: 12 }}>
-                  <TeamOutlined /> {user?.roleName}
-                </Typography.Text>
-              </span>
-            </Button>
-          </Dropdown>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            {!mobile && <ViewFilterBar />}
+            <Dropdown
+              menu={{
+                items: [
+                  { key: 'pw', icon: <KeyOutlined />, label: 'Change password', onClick: () => setPwOpen(true) },
+                  { type: 'divider' },
+                  { key: 'out', icon: <LogoutOutlined />, label: 'Sign out', onClick: () => logout() },
+                ],
+              }}
+            >
+              <Button type="text" style={{ height: 44 }}>
+                <Avatar size="small" icon={<UserOutlined />} style={{ background: '#1f6feb' }} />
+                <span style={{ marginLeft: 8, lineHeight: 1.2, textAlign: 'left', display: 'inline-block' }}>
+                  <Typography.Text strong>{user?.name}</Typography.Text>
+                  <br />
+                  <Typography.Text type="secondary" style={{ fontSize: 12 }}>
+                    <TeamOutlined /> {user?.roleName}
+                  </Typography.Text>
+                </span>
+              </Button>
+            </Dropdown>
+          </div>
         </Layout.Header>
+        {mobile && (
+          <div style={{ background: '#fff', padding: '8px 16px', borderBottom: '1px solid #eee' }}>
+            <ViewFilterBar />
+          </div>
+        )}
         <Layout.Content className="app-content">
           <Outlet />
         </Layout.Content>

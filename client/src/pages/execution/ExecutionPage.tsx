@@ -8,19 +8,22 @@ import { PageHeader, StatusTag } from '../../components/common';
 import { date } from '../../lib/format';
 import { ORDER_STATUSES, options } from '../../lib/labels';
 import { STAGES, StageCheckbox } from './StageCheckbox';
+import { useFilterPageReset, useViewFilter } from '../../lib/viewFilter';
 
 /** All sales orders with a tick box for each Execution stage. */
 export default function Execution() {
   const { can } = useAuth();
   const editable = can('execution:write');
   const [page, setPage] = useState(1);
+  const vf = useViewFilter();
+  useFilterPageReset(setPage);
   const [q, setQ] = useState('');
   const [status, setStatus] = useState<string[]>([]);
 
   const list = useQuery({
-    queryKey: ['/execution', 'orders', { page, q, status }],
+    queryKey: ['/execution', 'orders', { page, q, status, ...vf.params }],
     queryFn: async () =>
-      (await api.get<Paged<any>>('/execution/orders', { params: { page, q, status: status.join(',') || undefined } })).data,
+      (await api.get<Paged<any>>('/execution/orders', { params: { page, q, status: status.join(',') || undefined, ...vf.params } })).data,
     placeholderData: (p) => p,
   });
 
