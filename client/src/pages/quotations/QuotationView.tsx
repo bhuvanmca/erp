@@ -43,7 +43,6 @@ export function DocTotals({ doc, gstInclusive }: { doc: any; gstInclusive?: bool
 export const itemColumnsInclGst = () => [
   { title: '#', render: (_: unknown, __: unknown, i: number) => i + 1, width: 40 },
   { title: 'Description', dataIndex: 'description' },
-  { title: 'HSN/SAC', dataIndex: 'hsn' },
   { title: 'Qty', render: (_: unknown, r: any) => `${qty(r.qty)} ${r.unit}`, align: 'right' as const },
   { title: 'Price with GST', dataIndex: 'total', render: inr, align: 'right' as const },
 ];
