@@ -6,7 +6,7 @@
 import 'dotenv/config';
 import bcrypt from 'bcryptjs';
 import { PrismaClient, type SolarComponent } from '@prisma/client';
-import { DEFAULT_ROLES } from '../src/lib/permissions';
+import { DEFAULT_ROLES, SUPER_ADMIN_ROLE } from '../src/lib/permissions';
 
 const prisma = new PrismaClient();
 const demo = (process.env.SEED_DEMO ?? 'true') === 'true';
@@ -122,7 +122,7 @@ async function main() {
 
   const adminEmail = (process.env.SEED_ADMIN_EMAIL ?? 'admin@example.com').toLowerCase();
   const adminPassword = process.env.SEED_ADMIN_PASSWORD ?? 'Admin@12345';
-  await seedUser(adminEmail, 'Administrator', 'Admin', adminPassword);
+  await seedUser(adminEmail, 'Administrator', SUPER_ADMIN_ROLE, adminPassword);
 
   await prisma.companySetting.upsert({
     where: { id: 1 },

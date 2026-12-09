@@ -11,7 +11,7 @@ interface Catalog {
   actions: { key: string; label: string }[];
 }
 
-export default function Roles() {
+export default function Roles({ embedded = false }: { embedded?: boolean }) {
   const { message } = App.useApp();
   const qc = useQueryClient();
   const roles = useQuery({ queryKey: ['roles'], queryFn: async () => (await api.get('/roles')).data as any[] });
@@ -58,7 +58,7 @@ export default function Roles() {
   return (
     <>
       <PageHeader
-        title="Roles & permissions"
+        title={embedded ? undefined : 'Roles & permissions'}
         extra={
           <Button icon={<PlusOutlined />} onClick={() => { form.resetFields(); setNewOpen(true); }}>
             New role

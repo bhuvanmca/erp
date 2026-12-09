@@ -50,8 +50,7 @@ const NAV: Item[] = [
     key: 'admin', label: 'Administration', icon: <SettingOutlined />,
     children: [
       { key: '/admin/users', label: 'Users', perms: ['users:read', 'users:write'] },
-      { key: '/admin/roles', label: 'Roles & permissions', perms: ['roles:write'] },
-      { key: '/admin/settings', label: 'Company settings', perms: ['settings:write'] },
+      { key: '/admin', label: 'Super admin', perms: ['system:admin'] },
     ],
   },
 ];

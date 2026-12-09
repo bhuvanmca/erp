@@ -42,6 +42,8 @@ services:
       PUBLIC_URL: ${PUBLIC_URL:-}
     volumes:
       - uploads:/app/server/uploads
+      # Nightly backups (deploy/backup.sh), read-only, so the Super admin overview can show the latest one.
+      - ./backups:/app/backups:ro
 
   web:
     build:

@@ -30,12 +30,26 @@ export const PERMISSIONS: { module: string; label: string; actions: { key: strin
     label: 'Purchase',
     actions: [{ key: 'purchase:read', label: 'View' }, { key: 'purchase:write', label: 'Create / edit POs' }, { key: 'purchase:receive', label: 'Receive goods' }],
   },
+  {
+    module: 'system',
+    label: 'System',
+    actions: [{ key: 'system:admin', label: 'Super admin tools (control centre, activity log, fix records)' }],
+  },
 ];
 
 export const ALL_PERMISSION_KEYS = PERMISSIONS.flatMap((m) => m.actions.map((a) => a.key));
 
+/** Held only by super admins: everything else an Admin can do. */
+export const SUPER_ONLY = ['roles:write', 'settings:write', 'system:admin'];
+
+/** The Admin role: every permission except the super admin ones. Mirrored in migration 0005_super_admin. */
+export const ADMIN_PERMISSIONS = ALL_PERMISSION_KEYS.filter((k) => !SUPER_ONLY.includes(k));
+
+export const SUPER_ADMIN_ROLE = 'Super admin';
+
 export const DEFAULT_ROLES: { name: string; description: string; permissions: string[] }[] = [
-  { name: 'Admin', description: 'Full access', permissions: ['*'] },
+  { name: SUPER_ADMIN_ROLE, description: 'Everything, including roles, company settings and system tools', permissions: ['*'] },
+  { name: 'Admin', description: 'Everything except roles, company settings and system tools', permissions: ADMIN_PERMISSIONS },
   {
     name: 'Sales',
     description: 'Leads, surveys, quotations and orders',
@@ -71,3 +85,6 @@ export const DEFAULT_ROLES: { name: string; description: string; permissions: st
 export function hasPermission(granted: string[], needed: string): boolean {
   return granted.includes('*') || granted.includes(needed);
 }
+
+/** A role's permissions make its users super admins. */
+export const isSuperPermissionSet = (granted: string[]) => hasPermission(granted, 'system:admin');

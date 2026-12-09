@@ -8,13 +8,17 @@ import { STATES } from '../lib/states';
 export const StatusTag = ({ value }: { value?: string | null }) =>
   value ? <Tag color={STATUS_COLORS[value] ?? 'default'}>{label(value)}</Tag> : null;
 
-export function PageHeader({ title, extra, sub }: { title: ReactNode; extra?: ReactNode; sub?: ReactNode }) {
+/** Page title with action buttons. Without a title (a page shown inside another), only the actions show. */
+export function PageHeader({ title, extra, sub }: { title?: ReactNode; extra?: ReactNode; sub?: ReactNode }) {
+  if (!title && !extra) return null;
   return (
     <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
       <div>
-        <Typography.Title level={4} style={{ margin: 0 }}>
-          {title}
-        </Typography.Title>
+        {title && (
+          <Typography.Title level={4} style={{ margin: 0 }}>
+            {title}
+          </Typography.Title>
+        )}
         {sub && <Typography.Text type="secondary">{sub}</Typography.Text>}
       </div>
       {extra && <Space wrap>{extra}</Space>}

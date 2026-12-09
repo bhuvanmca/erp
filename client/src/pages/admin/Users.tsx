@@ -7,7 +7,8 @@ import { useAuth } from '../../auth/AuthContext';
 import { PageHeader } from '../../components/common';
 import { dateTime } from '../../lib/format';
 
-export default function Users() {
+/** Users list; `embedded` hides the page title when shown inside the Super admin page. */
+export default function Users({ embedded = false }: { embedded?: boolean }) {
   const { can, user: me } = useAuth();
   const { message } = App.useApp();
   const qc = useQueryClient();
@@ -43,7 +44,7 @@ export default function Users() {
   return (
     <>
       <PageHeader
-        title="Users"
+        title={embedded ? undefined : 'Users'}
         extra={
           canWrite && (
             <Button

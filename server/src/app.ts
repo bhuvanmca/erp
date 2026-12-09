@@ -17,6 +17,7 @@ import executionRoutes from './modules/execution/routes';
 import inventoryRoutes from './modules/inventory/routes';
 import purchaseRoutes from './modules/purchase/routes';
 import dashboardRoutes from './modules/dashboard/routes';
+import adminRoutes from './modules/admin/routes';
 // Add-on modules (each guards its own routes with requireFeature)
 import { solarRoutes } from './modules/solar';
 
@@ -53,6 +54,7 @@ export function createApp() {
   api.use('/inventory', inventoryRoutes);
   api.use('/purchase-orders', purchaseRoutes);
   api.use('/dashboard', dashboardRoutes);
+  api.use('/admin', adminRoutes);
   api.use('/solar', solarRoutes);
   app.use('/api', api);
 

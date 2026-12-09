@@ -7,7 +7,7 @@ import { PageHeader, StateSelect } from '../../components/common';
 import { stateName } from '../../lib/states';
 import SolarSettings from '../../modules/solar/SolarSettings';
 
-export default function Settings() {
+export default function Settings({ embedded = false }: { embedded?: boolean }) {
   const { settings, hasFeature } = useAuth();
   const { message } = App.useApp();
   const qc = useQueryClient();
@@ -97,7 +97,7 @@ export default function Settings() {
 
   return (
     <>
-      <PageHeader title="Company settings" />
+      {!embedded && <PageHeader title="Company settings" />}
       <Tabs
         items={[
           { key: 'company', label: 'Company', children: company },

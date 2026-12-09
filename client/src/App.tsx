@@ -6,8 +6,7 @@ import AppLayout from './layouts/AppLayout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Users from './pages/admin/Users';
-import Roles from './pages/admin/Roles';
-import Settings from './pages/admin/Settings';
+import SuperAdmin from './pages/admin/SuperAdmin';
 import Products from './pages/masters/Products';
 import { Categories, Suppliers, Warehouses } from './pages/masters/Masters';
 import LeadList from './pages/leads/LeadList';
@@ -88,8 +87,9 @@ export default function App() {
         <Route path="categories" element={g(['products:read', 'products:write'], <Categories />)} />
         <Route path="warehouses" element={g(['warehouses:read', 'warehouses:write'], <Warehouses />)} />
         <Route path="admin/users" element={g(['users:read', 'users:write'], <Users />)} />
-        <Route path="admin/roles" element={g(['roles:write'], <Roles />)} />
-        <Route path="admin/settings" element={g(['settings:write'], <Settings />)} />
+        <Route path="admin" element={g(['system:admin'], <SuperAdmin />)} />
+        <Route path="admin/roles" element={<Navigate to="/admin?tab=roles" replace />} />
+        <Route path="admin/settings" element={<Navigate to="/admin?tab=settings" replace />} />
         <Route path="*" element={<Result status="404" title="Page not found" />} />
       </Route>
     </Routes>
