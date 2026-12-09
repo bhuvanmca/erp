@@ -26,6 +26,8 @@ export interface CrudPageProps {
   /** extra filter controls; receives and updates the query params */
   filters?: (params: Record<string, any>, set: (p: Record<string, any>) => void) => ReactNode;
   modalWidth?: number;
+  /** extra header buttons, shown before Add to users who can edit */
+  actions?: ReactNode;
 }
 
 export default function CrudPage(p: CrudPageProps) {
@@ -130,6 +132,7 @@ export default function CrudPage(p: CrudPageProps) {
               }}
               style={{ width: 220 }}
             />
+            {canWrite && p.actions}
             {canWrite && (
               <Button type="primary" icon={<PlusOutlined />} onClick={() => openForm(null)}>
                 Add
