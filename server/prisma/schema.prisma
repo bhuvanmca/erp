@@ -36,6 +36,7 @@ model CompanySetting {
   maintenanceMessage String?
   announcement       String? // banner shown to every user
   announcementLevel  String? // "info" or "warning"
+  financialYears     Int[]    @default([]) // start years shown in the header Year filter, e.g. [2025, 2026]
   updatedAt          DateTime @updatedAt
 }
 
@@ -72,9 +73,10 @@ model User {
   createdAt     DateTime  @default(now())
   updatedAt     DateTime  @updatedAt
 
-  assignedLeads Lead[]        @relation("LeadAssignee")
-  solarSurveys  SolarSurvey[] @relation("Surveyor")
-  auditLogs     AuditLog[]
+  assignedLeads  Lead[]          @relation("LeadAssignee")
+  solarSurveys   SolarSurvey[]   @relation("Surveyor")
+  auditLogs      AuditLog[]
+  executionSteps ExecutionStep[] @relation("ExecutionDoneBy")
 }
 
 model Sequence {
@@ -387,12 +389,7 @@ model SalesOrder {
   serials     SerialNumber[]
   solarSystem SolarSystem?
 
-  siteVisits        SiteVisit[]
-  dataCollections   DataCollection[]
-  materialOrders    MaterialOrder[]
-  installations     Installation[]
-  postInstallations PostInstallation[]
-  warranties        Warranty[]
+  executionSteps ExecutionStep[]
 }
 
 model SalesOrderItem {
@@ -420,79 +417,48 @@ model SalesOrderItem {
 // ──────────────────────────────── Execution ─────────────────────────────────
 // Work done for a sales order after the sale: site visit → data collection →
 // material order → installation → post installation → warranty.
-// Each stage is a tick box on the Execution page: a stage is done for an order when it has a record
-// in that stage's table. The records carry no other fields yet.
+// The stages are rows of ExecutionStage, managed in the Super admin portal.
 
-model SiteVisit {
-  id           Int        @id @default(autoincrement())
-  number       String     @unique
-  salesOrderId Int
-  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
-  createdById  Int?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-
-  @@index([salesOrderId])
+/// A step of the work after a sale (Site visit, Installation, …). Super admins add, rename,
+/// reorder and hide stages; a stage with records is hidden (active = false) rather than deleted.
+model ExecutionStage {
+  id        Int             @id @default(autoincrement())
+  name      String          @unique
+  sortOrder Int             @default(0)
+  active    Boolean         @default(true)
+  createdAt DateTime        @default(now())
+  steps     ExecutionStep[]
 }
 
-model DataCollection {
-  id           Int        @id @default(autoincrement())
-  number       String     @unique
+/// One stage for one sales order: done when doneAt is set; may carry a note and photos before that.
+model ExecutionStep {
+  id           Int              @id @default(autoincrement())
   salesOrderId Int
-  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
-  createdById  Int?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
+  salesOrder   SalesOrder       @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
+  stageId      Int
+  stage        ExecutionStage   @relation(fields: [stageId], references: [id], onDelete: Cascade)
+  doneAt       DateTime?
+  doneById     Int?
+  doneBy       User?            @relation("ExecutionDoneBy", fields: [doneById], references: [id])
+  note         String?
+  updatedById  Int?
+  createdAt    DateTime         @default(now())
+  updatedAt    DateTime         @updatedAt
+  photos       ExecutionPhoto[]
 
-  @@index([salesOrderId])
+  @@unique([salesOrderId, stageId])
 }
 
-model MaterialOrder {
-  id           Int        @id @default(autoincrement())
-  number       String     @unique
-  salesOrderId Int
-  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
-  createdById  Int?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-
-  @@index([salesOrderId])
-}
-
-model Installation {
-  id           Int        @id @default(autoincrement())
-  number       String     @unique
-  salesOrderId Int
-  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
-  createdById  Int?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-
-  @@index([salesOrderId])
-}
-
-model PostInstallation {
-  id           Int        @id @default(autoincrement())
-  number       String     @unique
-  salesOrderId Int
-  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
-  createdById  Int?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-
-  @@index([salesOrderId])
-}
-
-model Warranty {
-  id           Int        @id @default(autoincrement())
-  number       String     @unique
-  salesOrderId Int
-  salesOrder   SalesOrder @relation(fields: [salesOrderId], references: [id], onDelete: Cascade)
-  createdById  Int?
-  createdAt    DateTime   @default(now())
-  updatedAt    DateTime   @updatedAt
-
-  @@index([salesOrderId])
+/// A photo from site for an execution step; the file is in UPLOAD_DIR/execution.
+model ExecutionPhoto {
+  id           Int           @id @default(autoincrement())
+  stepId       Int
+  step         ExecutionStep @relation(fields: [stepId], references: [id], onDelete: Cascade)
+  fileName     String // stored name in the upload folder
+  mime         String
+  bytes        Int
+  uploadedById Int?
+  createdAt    DateTime      @default(now())
 }
 
 // ──────────────────────────────── Inventory ─────────────────────────────────

@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Select } from 'antd';
+import { useAuth } from '../auth/AuthContext';
 
 /*
  * Year and customer-type filters chosen in the app header. They narrow the dashboard and the
@@ -73,8 +74,12 @@ export function useViewFilter() {
 /** The two header dropdowns: year (left), then customer type. */
 export function ViewFilterBar() {
   const { fy, customerType, set } = useViewFilter();
+  const { settings } = useAuth();
   const now = currentFy();
-  const years = Array.from({ length: 6 }, (_, i) => now - i);
+  // Years chosen by a super admin (Super admin → Financial years); otherwise this year and the five before.
+  const chosen = settings?.financialYears as number[] | undefined;
+  const years = chosen?.length ? [...chosen].sort((a, b) => b - a) : Array.from({ length: 6 }, (_, i) => now - i);
+  if (fy != null && !years.includes(fy)) years.push(fy); // keep a stored choice visible even if it was removed
   return (
     <div style={{ display: 'flex', gap: 8, alignItems: 'center' }}>
       <Select

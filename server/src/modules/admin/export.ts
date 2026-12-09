@@ -41,7 +41,7 @@ const named = { select: { name: true } } as const;
 const numbered = { select: { number: true } } as const;
 
 export async function exportWorkbook(): Promise<Buffer> {
-  const [customers, leads, products, stock, quotations, quotationItems, orders, orderItems, purchaseOrders, suppliers] = await Promise.all([
+  const [customers, leads, products, stock, quotations, quotationItems, orders, orderItems, purchaseOrders, suppliers, steps] = await Promise.all([
     prisma.customer.findMany({ orderBy: { id: 'asc' } }),
     prisma.lead.findMany({ orderBy: { id: 'asc' }, include: { assignedTo: named, customer: named } }),
     prisma.product.findMany({ orderBy: { id: 'asc' }, include: { category: named } }),
@@ -52,7 +52,14 @@ export async function exportWorkbook(): Promise<Buffer> {
     prisma.salesOrderItem.findMany({ orderBy: [{ orderId: 'asc' }, { sortOrder: 'asc' }], include: { order: numbered } }),
     prisma.purchaseOrder.findMany({ orderBy: { id: 'asc' }, include: { supplier: named, warehouse: named } }),
     prisma.supplier.findMany({ orderBy: { id: 'asc' } }),
+    prisma.executionStep.findMany({
+      orderBy: [{ salesOrderId: 'asc' }, { stageId: 'asc' }],
+      include: { salesOrder: numbered, stage: named, doneBy: named, _count: { select: { photos: true } } },
+    }),
   ]);
+  const executionRows = steps.map((s) => ({
+    order: s.salesOrder.number, stage: s.stage.name, done: !!s.doneAt, doneAt: s.doneAt, doneBy: s.doneBy?.name ?? null, note: s.note, photos: s._count.photos,
+  }));
   // Stock rows: name the product by SKU and name rather than its id.
   const stockRows = stock.map(({ product, warehouse, ...s }) => ({ sku: product.sku, product: product.name, warehouse: warehouse.name, ...s }));
 
@@ -65,6 +72,7 @@ export async function exportWorkbook(): Promise<Buffer> {
     ['Quotation items', quotationItems],
     ['Sales orders', orders],
     ['Order items', orderItems],
+    ['Execution', executionRows],
     ['Purchase orders', purchaseOrders],
     ['Suppliers', suppliers],
   ];

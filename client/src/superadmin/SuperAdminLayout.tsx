@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { Avatar, Button, ConfigProvider, Drawer, Dropdown, Grid, Layout, Menu, Tag, Typography } from 'antd';
 import {
-  AuditOutlined, CloudServerOutlined, DashboardOutlined, DatabaseOutlined, ExportOutlined, LockOutlined, LogoutOutlined, MenuOutlined,
+  AuditOutlined, CalendarOutlined, CloudServerOutlined, OrderedListOutlined, DashboardOutlined, DatabaseOutlined, ExportOutlined, LockOutlined, LogoutOutlined, MenuOutlined,
   SafetyCertificateOutlined, SettingOutlined, TeamOutlined, ToolOutlined, UserOutlined,
 } from '@ant-design/icons';
 import { useAuth } from '../auth/AuthContext';
@@ -15,6 +15,8 @@ const NAV = [
   { key: '/superadmin/settings', label: 'Company settings', icon: <SettingOutlined /> },
   { key: '/superadmin/activity', label: 'Activity log', icon: <AuditOutlined /> },
   { key: '/superadmin/records', label: 'Fix records', icon: <ToolOutlined /> },
+  { key: '/superadmin/stages', label: 'Execution stages', icon: <OrderedListOutlined /> },
+  { key: '/superadmin/years', label: 'Financial years', icon: <CalendarOutlined /> },
   { key: '/superadmin/security', label: 'Security', icon: <SafetyCertificateOutlined /> },
   { key: '/superadmin/backups', label: 'Backups & data', icon: <DatabaseOutlined /> },
   { key: '/superadmin/system', label: 'System', icon: <CloudServerOutlined /> },

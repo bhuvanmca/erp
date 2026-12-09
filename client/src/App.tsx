@@ -17,6 +17,8 @@ import PortalUsers from './superadmin/PortalUsers';
 import Security from './superadmin/Security';
 import Backups from './superadmin/Backups';
 import SystemPage from './superadmin/System';
+import ExecutionStages from './superadmin/ExecutionStages';
+import FinancialYears from './superadmin/FinancialYears';
 import Maintenance from './pages/Maintenance';
 import { PageHeader } from './components/common';
 import Products from './pages/masters/Products';
@@ -92,6 +94,8 @@ export default function App() {
           <Route path="settings" element={<Settings />} />
           <Route path="activity" element={titled('Activity log', <ActivityLog />)} />
           <Route path="records" element={titled('Fix records', <FixRecords />)} />
+          <Route path="stages" element={<ExecutionStages />} />
+          <Route path="years" element={<FinancialYears />} />
           <Route path="security" element={<Security />} />
           <Route path="backups" element={<Backups />} />
           <Route path="system" element={<SystemPage />} />

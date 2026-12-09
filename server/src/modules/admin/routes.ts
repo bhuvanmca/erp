@@ -1,3 +1,4 @@
+import { unlink } from 'node:fs/promises';
 import path from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -12,6 +13,7 @@ import { invalidateSystemState } from '../../lib/system';
 import { loadUser } from '../auth/routes';
 import { backupFileName, backupPath, health, listBackups, runBackup } from './system';
 import { exportWorkbook } from './export';
+import { PHOTO_DIR } from '../execution/routes';
 
 /*
  * Super admin portal tools: dashboard and health, system controls (maintenance, announcement),
@@ -113,6 +115,72 @@ router.get('/export', async (req, res) => {
   res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
   res.setHeader('Content-Disposition', `attachment; filename="erp-export-${date}.xlsx"`);
   res.send(buf);
+});
+
+// ───────────────────────── Execution stages and years ───────────────────────
+
+router.get('/execution-stages', async (_req, res) => {
+  const stages = await prisma.executionStage.findMany({
+    orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }],
+    select: { id: true, name: true, active: true, sortOrder: true, _count: { select: { steps: true } } },
+  });
+  res.json(stages.map(({ _count, ...s }) => ({ ...s, records: _count.steps })));
+});
+
+const stageName = z.string().trim().min(2, 'Give the stage a name').max(60);
+
+router.post('/execution-stages', async (req, res) => {
+  const { name } = z.object({ name: stageName }).parse(req.body);
+  const last = await prisma.executionStage.aggregate({ _max: { sortOrder: true } });
+  const stage = await prisma.executionStage.create({ data: { name, sortOrder: (last._max.sortOrder ?? 0) + 1 } });
+  audit(req.user!.id, 'CREATE', 'ExecutionStage', stage.id, { name });
+  res.status(201).json(stage);
+});
+
+router.put('/execution-stages/:id', async (req, res) => {
+  const id = parseId(req.params.id);
+  const data = z.object({ name: stageName.optional(), active: z.boolean().optional() }).parse(req.body);
+  const stage = await prisma.executionStage.update({ where: { id }, data });
+  audit(req.user!.id, 'UPDATE', 'ExecutionStage', id, data);
+  res.json(stage);
+});
+
+/** Moves a stage one place up or down the order. */
+router.post('/execution-stages/:id/move', async (req, res) => {
+  const id = parseId(req.params.id);
+  const { direction } = z.object({ direction: z.enum(['up', 'down']) }).parse(req.body);
+  const all = await prisma.executionStage.findMany({ orderBy: [{ sortOrder: 'asc' }, { id: 'asc' }], select: { id: true } });
+  const i = all.findIndex((s) => s.id === id);
+  const j = direction === 'up' ? i - 1 : i + 1;
+  if (i < 0) throw notFound('Stage');
+  if (j >= 0 && j < all.length) {
+    [all[i], all[j]] = [all[j], all[i]];
+    await prisma.$transaction(all.map((s, n) => prisma.executionStage.update({ where: { id: s.id }, data: { sortOrder: n + 1 } })));
+  }
+  res.json({ ok: true });
+});
+
+/** Deletes a stage nobody has used; a stage with records is hidden instead, keeping its history. */
+router.delete('/execution-stages/:id', async (req, res) => {
+  const id = parseId(req.params.id);
+  const records = await prisma.executionStep.count({ where: { stageId: id } });
+  if (records) {
+    await prisma.executionStage.update({ where: { id }, data: { active: false } });
+    audit(req.user!.id, 'HIDE', 'ExecutionStage', id, { records });
+    return res.json({ ok: true, hidden: true, records });
+  }
+  await prisma.executionStage.delete({ where: { id } });
+  audit(req.user!.id, 'DELETE', 'ExecutionStage', id);
+  res.json({ ok: true, deleted: true });
+});
+
+/** The financial years (start years) offered in the header Year filter; empty means the default list. */
+router.put('/financial-years', async (req, res) => {
+  const { years } = z.object({ years: z.array(z.number().int().min(2000).max(2100)).max(30) }).parse(req.body);
+  const list = [...new Set(years)].sort((a, b) => b - a);
+  await prisma.companySetting.update({ where: { id: 1 }, data: { financialYears: list } });
+  audit(req.user!.id, 'UPDATE', 'FinancialYears', 1, { years: list });
+  res.json({ years: list });
 });
 
 // ───────────────────────────────── Security ─────────────────────────────────
@@ -322,11 +390,14 @@ router.delete('/records/:type/:id', async (req, res) => {
       throw badRequest('Stock has been issued against this order; return it to stock before deleting the order');
     }
     snapshot = o;
+    const photos = await prisma.executionPhoto.findMany({ where: { step: { salesOrderId: id } }, select: { fileName: true } });
     await prisma.$transaction(async (tx) => {
       await tx.salesOrder.delete({ where: { id } });
       // The quotation it came from is approved again, so a new order can be made from it.
       if (o.quotationId) await tx.quotation.update({ where: { id: o.quotationId }, data: { status: 'APPROVED' } });
     });
+    // Site photos of its execution stages go with it.
+    await Promise.all(photos.map((p) => unlink(path.join(PHOTO_DIR, path.basename(p.fileName))).catch(() => undefined)));
   } else {
     const c = await prisma.customer.findUniqueOrThrow({ where: { id }, include: { _count: { select: { quotations: true, salesOrders: true } } } });
     if (c._count.quotations || c._count.salesOrders) {
