@@ -1,10 +1,9 @@
 import { useEffect } from 'react';
-import { Alert, App, Button, Card, Col, Descriptions, Form, Input, Radio, Row, Spin, Switch, Typography } from 'antd';
+import { Alert, App, Button, Card, Col, Form, Input, Radio, Row, Spin, Switch } from 'antd';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '../api/client';
 import { PageHeader } from '../components/common';
-import { dateTime } from '../lib/format';
-import { ago, bytes, duration } from './format';
+import PiHealth from './PiHealth';
 
 /** Maintenance mode, the announcement banner, and how the Pi is doing. */
 export default function System() {
@@ -12,11 +11,11 @@ export default function System() {
   const qc = useQueryClient();
   const [form] = Form.useForm();
   const dash = useQuery({ queryKey: ['/admin/dashboard'], queryFn: async () => (await api.get('/admin/dashboard')).data });
-  const health = useQuery({ queryKey: ['/admin/health'], queryFn: async () => (await api.get('/admin/health')).data, refetchInterval: 15_000 });
   const maintenance = Form.useWatch('maintenanceMode', form);
 
   useEffect(() => {
-    if (dash.data?.system) form.setFieldsValue({ announcementLevel: 'info', ...dash.data.system });
+    const sys = dash.data?.system;
+    if (sys) form.setFieldsValue({ ...sys, announcementLevel: sys.announcementLevel ?? 'info' });
   }, [dash.data, form]);
 
   const save = useMutation({
@@ -29,7 +28,6 @@ export default function System() {
     onError: (e) => message.error(errorMessage(e)),
   });
 
-  const h = health.data;
   return (
     <>
       <PageHeader title="System" />
@@ -61,22 +59,7 @@ export default function System() {
           </Card>
         </Col>
         <Col xs={24} lg={12}>
-          <Card size="small" title="Raspberry Pi health" extra={<Typography.Text type="secondary">refreshes every 15 s</Typography.Text>}>
-            {!h ? (
-              <Spin />
-            ) : (
-              <Descriptions size="small" column={1} bordered>
-                <Descriptions.Item label="Database">{h.database.ok ? `Online, answered in ${h.database.ms} ms (${bytes(h.database.bytes)})` : 'Not reachable'}</Descriptions.Item>
-                <Descriptions.Item label="CPU temperature">{h.cpuTempC != null ? `${h.cpuTempC} °C` : 'Not available'}{h.cpuTempC > 75 ? ' (hot: check the case fan and airflow)' : ''}</Descriptions.Item>
-                <Descriptions.Item label="Load (1 / 5 / 15 min)">{h.load.join(' / ')} on {h.cpus} cores</Descriptions.Item>
-                <Descriptions.Item label="Memory">{bytes(h.memory.totalBytes - h.memory.freeBytes)} used of {bytes(h.memory.totalBytes)}</Descriptions.Item>
-                <Descriptions.Item label="SD card">{h.disk ? `${bytes(h.disk.freeBytes)} free of ${bytes(h.disk.totalBytes)}` : 'Not available'}</Descriptions.Item>
-                <Descriptions.Item label="Pi running for">{duration(h.hostUptimeSec)}</Descriptions.Item>
-                <Descriptions.Item label="App started">{`${dateTime(h.apiStartedAt)} (${ago(h.apiStartedAt)})`}</Descriptions.Item>
-                <Descriptions.Item label="Node.js">{h.node}</Descriptions.Item>
-              </Descriptions>
-            )}
-          </Card>
+          <PiHealth />
         </Col>
       </Row>
     </>
