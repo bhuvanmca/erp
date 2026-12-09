@@ -137,7 +137,7 @@ export default function ItemsEditor({ form, interState, mode = 'sales' }: Props)
                 ),
               },
               {
-                title: 'Amount',
+                title: sales ? 'Price with GST' : 'Amount',
                 align: 'right',
                 width: 120,
                 render: (_, f) => {
@@ -156,21 +156,29 @@ export default function ItemsEditor({ form, interState, mode = 'sales' }: Props)
             <Button icon={<PlusOutlined />} onClick={() => add({ ...emptyLine })}>
               Add line
             </Button>
-            <Descriptions size="small" column={1} bordered style={{ minWidth: 280 }}>
-              <Descriptions.Item label="Taxable value">{inr(totals.taxableTotal)}</Descriptions.Item>
-              {interState ? (
-                <Descriptions.Item label="IGST">{inr(totals.igstTotal)}</Descriptions.Item>
-              ) : (
-                <>
-                  <Descriptions.Item label="CGST">{inr(totals.cgstTotal)}</Descriptions.Item>
-                  <Descriptions.Item label="SGST">{inr(totals.sgstTotal)}</Descriptions.Item>
-                </>
-              )}
-              {totals.roundOff !== 0 && <Descriptions.Item label="Round off">{inr(totals.roundOff)}</Descriptions.Item>}
-              <Descriptions.Item label={<b>Grand total</b>}>
-                <b>{inr(totals.grandTotal)}</b>
-              </Descriptions.Item>
-            </Descriptions>
+            {sales ? (
+              <Descriptions size="small" column={1} bordered style={{ minWidth: 280 }}>
+                <Descriptions.Item label={<b>Total price (incl. GST)</b>}>
+                  <b>{inr(totals.grandTotal)}</b>
+                </Descriptions.Item>
+              </Descriptions>
+            ) : (
+              <Descriptions size="small" column={1} bordered style={{ minWidth: 280 }}>
+                <Descriptions.Item label="Taxable value">{inr(totals.taxableTotal)}</Descriptions.Item>
+                {interState ? (
+                  <Descriptions.Item label="IGST">{inr(totals.igstTotal)}</Descriptions.Item>
+                ) : (
+                  <>
+                    <Descriptions.Item label="CGST">{inr(totals.cgstTotal)}</Descriptions.Item>
+                    <Descriptions.Item label="SGST">{inr(totals.sgstTotal)}</Descriptions.Item>
+                  </>
+                )}
+                {totals.roundOff !== 0 && <Descriptions.Item label="Round off">{inr(totals.roundOff)}</Descriptions.Item>}
+                <Descriptions.Item label={<b>Grand total</b>}>
+                  <b>{inr(totals.grandTotal)}</b>
+                </Descriptions.Item>
+              </Descriptions>
+            )}
           </div>
         </>
       )}
