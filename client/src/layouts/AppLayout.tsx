@@ -21,17 +21,7 @@ const NAV: Item[] = [
       { key: '/archive', label: 'Archive', perms: ['leads:read', 'leads:write'] },
     ],
   },
-  {
-    key: 'execution', label: 'Execution', icon: <ToolOutlined />,
-    children: [
-      { key: '/execution/site-visits', label: 'Site visit', perms: ['execution:read', 'execution:write'] },
-      { key: '/execution/data-collections', label: 'Data collection', perms: ['execution:read', 'execution:write'] },
-      { key: '/execution/material-orders', label: 'Material order', perms: ['execution:read', 'execution:write'] },
-      { key: '/execution/installations', label: 'Installation', perms: ['execution:read', 'execution:write'] },
-      { key: '/execution/post-installations', label: 'Post installation', perms: ['execution:read', 'execution:write'] },
-      { key: '/execution/warranties', label: 'Warranty details', perms: ['execution:read', 'execution:write'] },
-    ],
-  },
+  { key: '/execution', label: 'Execution', icon: <ToolOutlined />, perms: ['execution:read', 'execution:write'] },
   {
     key: 'inventory', label: 'Inventory', icon: <DatabaseOutlined />,
     children: [
@@ -118,7 +108,7 @@ export default function AppLayout() {
     });
   }, [can, hasFeature]);
 
-  const selected = '/' + location.pathname.split('/').filter(Boolean).slice(0, ['/inventory', '/admin', '/execution'].some((p) => location.pathname.startsWith(p)) ? 2 : 1).join('/');
+  const selected = '/' + location.pathname.split('/').filter(Boolean).slice(0, ['/inventory', '/admin'].some((p) => location.pathname.startsWith(p)) ? 2 : 1).join('/');
   const openGroup = NAV.find((n) => n.children?.some((c) => c.key === selected))?.key;
 
   const menu = (

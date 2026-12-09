@@ -413,7 +413,8 @@ model SalesOrderItem {
 // ──────────────────────────────── Execution ─────────────────────────────────
 // Work done for a sales order after the sale: site visit → data collection →
 // material order → installation → post installation → warranty.
-// Each stage only links a numbered record to its sales order for now; its fields are still to be defined.
+// Each stage is a tick box on the Execution page: a stage is done for an order when it has a record
+// in that stage's table. The records carry no other fields yet.
 
 model SiteVisit {
   id           Int        @id @default(autoincrement())
