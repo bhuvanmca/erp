@@ -16,22 +16,27 @@ datasource db {
 // ───────────────────────────── Company & access ─────────────────────────────
 
 model CompanySetting {
-  id                Int      @id @default(1)
-  name              String
-  gstin             String?
-  stateCode         String // 2-digit GST state code, e.g. "33" = Tamil Nadu
-  stateName         String
-  address           String?
-  phone             String?
-  email             String?
-  website           String?
-  bankName          String?
-  bankAccount       String?
-  bankIfsc          String?
-  quoteValidityDays Int      @default(15)
-  quoteTerms        String?
-  features          String[] @default([]) // enabled add-on modules, e.g. ["solar"]
-  updatedAt         DateTime @updatedAt
+  id                 Int      @id @default(1)
+  name               String
+  gstin              String?
+  stateCode          String // 2-digit GST state code, e.g. "33" = Tamil Nadu
+  stateName          String
+  address            String?
+  phone              String?
+  email              String?
+  website            String?
+  bankName           String?
+  bankAccount        String?
+  bankIfsc           String?
+  quoteValidityDays  Int      @default(15)
+  quoteTerms         String?
+  features           String[] @default([]) // enabled add-on modules, e.g. ["solar"]
+  // Super admin system controls
+  maintenanceMode    Boolean  @default(false) // only super admins can use the app while on
+  maintenanceMessage String?
+  announcement       String? // banner shown to every user
+  announcementLevel  String? // "info" or "warning"
+  updatedAt          DateTime @updatedAt
 }
 
 model Role {
@@ -52,18 +57,20 @@ model RolePermission {
 }
 
 model User {
-  id           Int       @id @default(autoincrement())
-  name         String
-  email        String    @unique
-  phone        String?
-  passwordHash String
-  roleId       Int
-  role         Role      @relation(fields: [roleId], references: [id])
-  active       Boolean   @default(true)
-  tokenVersion Int       @default(0) // bump to invalidate all refresh tokens
-  lastLoginAt  DateTime?
-  createdAt    DateTime  @default(now())
-  updatedAt    DateTime  @updatedAt
+  id            Int       @id @default(autoincrement())
+  name          String
+  email         String    @unique
+  phone         String?
+  passwordHash  String
+  roleId        Int
+  role          Role      @relation(fields: [roleId], references: [id])
+  active        Boolean   @default(true)
+  tokenVersion  Int       @default(0) // bump to invalidate all refresh tokens
+  lastLoginAt   DateTime?
+  totpSecret    String? // base32 secret for two-step verification (set during setup)
+  totpEnabledAt DateTime? // two-step verification is on when set
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
 
   assignedLeads Lead[]        @relation("LeadAssignee")
   solarSurveys  SolarSurvey[] @relation("Surveyor")

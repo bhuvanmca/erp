@@ -11,6 +11,8 @@ export interface AuthUser {
   roleId: number;
   roleName: string;
   permissions: string[];
+  /** Set while a super admin is viewing the ERP as this user (read-only). */
+  impersonatorId?: number;
 }
 
 declare global {
@@ -26,11 +28,18 @@ export function signAccessToken(user: AuthUser): string {
   return jwt.sign(user, config.jwtAccessSecret, { expiresIn: config.accessTokenTtl as jwt.SignOptions['expiresIn'] });
 }
 
+/** A 30-minute, read-only token to view the ERP as `user`, on behalf of super admin `impersonatorId`. */
+export function signImpersonationToken(user: AuthUser, impersonatorId: number): string {
+  return jwt.sign({ ...user, imp: impersonatorId }, config.jwtAccessSecret, { expiresIn: '30m' });
+}
+
+const READ_METHODS = ['GET', 'HEAD', 'OPTIONS'];
+
 export function requireAuth(req: Request, _res: Response, next: NextFunction) {
   const header = req.headers.authorization;
   if (!header?.startsWith('Bearer ')) return next(new HttpError(401, 'Not signed in'));
   try {
-    const payload = jwt.verify(header.slice(7), config.jwtAccessSecret) as AuthUser & jwt.JwtPayload;
+    const payload = jwt.verify(header.slice(7), config.jwtAccessSecret) as AuthUser & jwt.JwtPayload & { imp?: number };
     req.user = {
       id: payload.id,
       name: payload.name,
@@ -38,11 +47,16 @@ export function requireAuth(req: Request, _res: Response, next: NextFunction) {
       roleId: payload.roleId,
       roleName: payload.roleName,
       permissions: payload.permissions,
+      ...(payload.imp ? { impersonatorId: payload.imp } : {}),
     };
-    next();
   } catch {
-    next(new HttpError(401, 'Session expired'));
+    return next(new HttpError(401, 'Session expired'));
   }
+  // Viewing as another user never changes anything under their name.
+  if (req.user.impersonatorId && !READ_METHODS.includes(req.method)) {
+    return next(new HttpError(403, 'View-as is read-only: nothing can be changed while viewing as another user'));
+  }
+  next();
 }
 
 /** Passes when the user holds at least one of the listed permissions. */

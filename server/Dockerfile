@@ -17,6 +17,13 @@ RUN cd server && npx prisma generate && npx tsc -p tsconfig.build.json
 
 FROM base AS runtime
 ENV NODE_ENV=production
+# pg_dump for "Back up now" in the Super admin portal. Debian's own client is version 15, which
+# cannot dump the Postgres 16 server, so the client comes from the PostgreSQL project's apt repo.
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends postgresql-common \
+  && /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y \
+  && apt-get install -y --no-install-recommends postgresql-client-16 \
+  && rm -rf /var/lib/apt/lists/*
 # Dev dependencies stay in the image so `npm run db:seed` (tsx) works inside the container.
 COPY --from=build /app/node_modules ./node_modules
 COPY --from=build /app/server ./server

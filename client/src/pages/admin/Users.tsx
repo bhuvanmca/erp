@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { App, Button, Form, Input, Modal, Select, Space, Switch, Table, Tag } from 'antd';
 import { EditOutlined, KeyOutlined, PlusOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
@@ -7,8 +7,17 @@ import { useAuth } from '../../auth/AuthContext';
 import { PageHeader } from '../../components/common';
 import { dateTime } from '../../lib/format';
 
-/** Users list; `embedded` hides the page title when shown inside the Super admin page. */
-export default function Users({ embedded = false }: { embedded?: boolean }) {
+interface Props {
+  /** Hides the page title when shown inside the Super admin portal. */
+  embedded?: boolean;
+  /** Extra columns (before the actions), e.g. two-step status in the portal. */
+  extraColumns?: { title: string; render: (row: any) => ReactNode }[];
+  /** Extra buttons on each row, e.g. View as / Sign out everywhere in the portal. */
+  extraActions?: (row: any) => ReactNode;
+}
+
+/** Users list and editor. The Super admin portal adds security columns and actions. */
+export default function Users({ embedded = false, extraColumns = [], extraActions }: Props) {
   const { can, user: me } = useAuth();
   const { message } = App.useApp();
   const qc = useQueryClient();
@@ -74,6 +83,7 @@ export default function Users({ embedded = false }: { embedded?: boolean }) {
           { title: 'Role', render: (_, r) => <Tag color="blue">{r.role?.name}</Tag> },
           { title: 'Status', render: (_, r) => (r.active ? <Tag color="green">Active</Tag> : <Tag>Disabled</Tag>) },
           { title: 'Last login', render: (_, r) => dateTime(r.lastLoginAt) || '—' },
+          ...extraColumns.map((c) => ({ title: c.title, render: (_: unknown, r: any) => c.render(r) })),
           ...(canWrite
             ? [
                 {
@@ -101,6 +111,7 @@ export default function Users({ embedded = false }: { embedded?: boolean }) {
                       >
                         Reset password
                       </Button>
+                      {extraActions?.(r)}
                     </Space>
                   ),
                 },

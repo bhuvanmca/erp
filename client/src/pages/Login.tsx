@@ -1,14 +1,7 @@
-import { useState } from 'react';
-import { Alert, Button, Card, Form, Input, Typography } from 'antd';
-import { LockOutlined, MailOutlined } from '@ant-design/icons';
-import { errorMessage } from '../api/client';
-import { useAuth } from '../auth/AuthContext';
+import { Card, Typography } from 'antd';
+import LoginForm from '../components/LoginForm';
 
 export default function Login() {
-  const { login } = useAuth();
-  const [error, setError] = useState<string | null>(null);
-  const [loading, setLoading] = useState(false);
-
   return (
     <div className="login-page">
       <Card style={{ width: 380, maxWidth: '100%' }}>
@@ -16,31 +9,7 @@ export default function Login() {
           Sign in
         </Typography.Title>
         <Typography.Paragraph type="secondary">Business management: sales, stock, purchase</Typography.Paragraph>
-        {error && <Alert type="error" message={error} showIcon style={{ marginBottom: 16 }} />}
-        <Form
-          layout="vertical"
-          onFinish={async ({ email, password }) => {
-            setLoading(true);
-            setError(null);
-            try {
-              await login(email, password);
-            } catch (e) {
-              setError(errorMessage(e));
-            } finally {
-              setLoading(false);
-            }
-          }}
-        >
-          <Form.Item name="email" label="Email" rules={[{ required: true, type: 'email' }]}>
-            <Input prefix={<MailOutlined />} autoComplete="username" autoFocus />
-          </Form.Item>
-          <Form.Item name="password" label="Password" rules={[{ required: true }]}>
-            <Input.Password prefix={<LockOutlined />} autoComplete="current-password" />
-          </Form.Item>
-          <Button type="primary" htmlType="submit" block loading={loading}>
-            Sign in
-          </Button>
-        </Form>
+        <LoginForm />
       </Card>
     </div>
   );

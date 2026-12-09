@@ -6,7 +6,19 @@ import AppLayout from './layouts/AppLayout';
 import Login from './pages/Login';
 import Dashboard from './pages/Dashboard';
 import Users from './pages/admin/Users';
-import SuperAdmin from './pages/admin/SuperAdmin';
+import Roles from './pages/admin/Roles';
+import Settings from './pages/admin/Settings';
+import ActivityLog from './pages/admin/ActivityLog';
+import FixRecords from './pages/admin/FixRecords';
+import SuperAdminLogin from './superadmin/SuperAdminLogin';
+import SuperAdminLayout from './superadmin/SuperAdminLayout';
+import SuperDashboard from './superadmin/Dashboard';
+import PortalUsers from './superadmin/PortalUsers';
+import Security from './superadmin/Security';
+import Backups from './superadmin/Backups';
+import SystemPage from './superadmin/System';
+import Maintenance from './pages/Maintenance';
+import { PageHeader } from './components/common';
 import Products from './pages/masters/Products';
 import { Categories, Suppliers, Warehouses } from './pages/masters/Masters';
 import LeadList from './pages/leads/LeadList';
@@ -37,8 +49,16 @@ function Guard({ perms, children }: { perms: string[]; children: ReactNode }) {
 const g = (perms: string[], el: ReactNode) => <Guard perms={perms}>{el}</Guard>;
 const EXEC = ['execution:read', 'execution:write'];
 
+/** A portal page made from an existing page that has no title of its own. */
+const titled = (title: string, el: ReactNode) => (
+  <>
+    <PageHeader title={title} />
+    {el}
+  </>
+);
+
 export default function App() {
-  const { user, ready } = useAuth();
+  const { user, ready, can, maintenance } = useAuth();
   const location = useLocation();
 
   if (!ready) {
@@ -52,14 +72,34 @@ export default function App() {
     return (
       <Routes>
         <Route path="/login" element={<Login />} />
+        <Route path="/superadmin/*" element={<SuperAdminLogin />} />
         <Route path="*" element={<Navigate to="/login" replace state={{ from: location.pathname }} />} />
       </Routes>
     );
   }
+  const isSuper = can('system:admin');
+  if (maintenance && !isSuper) return <Maintenance message={maintenance} />;
 
   return (
     <Routes>
       <Route path="/login" element={<Navigate to={(location.state as { from?: string } | null)?.from ?? '/'} replace />} />
+      {isSuper ? (
+        <Route path="/superadmin" element={<SuperAdminLayout />}>
+          <Route index element={<SuperDashboard />} />
+          <Route path="login" element={<Navigate to="/superadmin" replace />} />
+          <Route path="users" element={<PortalUsers />} />
+          <Route path="roles" element={<Roles />} />
+          <Route path="settings" element={<Settings />} />
+          <Route path="activity" element={titled('Activity log', <ActivityLog />)} />
+          <Route path="records" element={titled('Fix records', <FixRecords />)} />
+          <Route path="security" element={<Security />} />
+          <Route path="backups" element={<Backups />} />
+          <Route path="system" element={<SystemPage />} />
+          <Route path="*" element={<Result status="404" title="Page not found" />} />
+        </Route>
+      ) : (
+        <Route path="/superadmin/*" element={<Result status="403" title="Super admins only" subTitle="This area is for super admins." extra={<a href="/">Back to the ERP</a>} />} />
+      )}
       <Route element={<AppLayout />}>
         <Route index element={<Dashboard />} />
         <Route path="leads" element={g(['leads:read', 'leads:write'], <LeadList />)} />
@@ -87,9 +127,9 @@ export default function App() {
         <Route path="categories" element={g(['products:read', 'products:write'], <Categories />)} />
         <Route path="warehouses" element={g(['warehouses:read', 'warehouses:write'], <Warehouses />)} />
         <Route path="admin/users" element={g(['users:read', 'users:write'], <Users />)} />
-        <Route path="admin" element={g(['system:admin'], <SuperAdmin />)} />
-        <Route path="admin/roles" element={<Navigate to="/admin?tab=roles" replace />} />
-        <Route path="admin/settings" element={<Navigate to="/admin?tab=settings" replace />} />
+        <Route path="admin" element={<Navigate to="/superadmin" replace />} />
+        <Route path="admin/roles" element={<Navigate to="/superadmin/roles" replace />} />
+        <Route path="admin/settings" element={<Navigate to="/superadmin/settings" replace />} />
         <Route path="*" element={<Result status="404" title="Page not found" />} />
       </Route>
     </Routes>

@@ -28,6 +28,7 @@
     "helmet": "^8.1.0",
     "jsonwebtoken": "^9.0.2",
     "pdfmake": "^0.2.20",
+    "write-excel-file": "^4.1.10",
     "zod": "^3.25.0"
   },
   "devDependencies": {

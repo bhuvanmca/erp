@@ -1,4 +1,3 @@
-import { readdir, stat } from 'node:fs/promises';
 import path from 'node:path';
 import { Router } from 'express';
 import { z } from 'zod';
@@ -7,10 +6,17 @@ import { prisma } from '../../lib/prisma';
 import { badRequest, notFound, paging, parseId, str } from '../../lib/http';
 import { phoneSearchDigits } from '../../lib/phone';
 import { audit } from '../../lib/audit';
-import { requirePermission } from '../../middleware/auth';
+import { requirePermission, signImpersonationToken } from '../../middleware/auth';
+import { isSuperPermissionSet } from '../../lib/permissions';
+import { invalidateSystemState } from '../../lib/system';
+import { loadUser } from '../auth/routes';
+import { backupFileName, backupPath, health, listBackups, runBackup } from './system';
+import { exportWorkbook } from './export';
 
 /*
- * Super admin tools: system overview, the activity (audit) log, and fixing records — deleting a
+ * Super admin portal tools: dashboard and health, system controls (maintenance, announcement),
+ * backups and data export, security (failed sign-ins, sign-out, two-step reset, view-as),
+ * the activity (audit) log, and fixing records — deleting a
  * lead, quotation, sales order or customer, or setting its status outside the usual workflow.
  * Every fix is written to the audit log with a snapshot of the record as it was.
  */
@@ -18,41 +24,138 @@ import { requirePermission } from '../../middleware/auth';
 const router = Router();
 router.use(requirePermission('system:admin'));
 
-const startedAt = new Date();
-/** Where the nightly backups (deploy/backup.sh) are mounted read-only in the api container. */
-const BACKUP_DIR = process.env.BACKUP_DIR ?? '/app/backups';
+// ──────────────────────────────── Dashboard ─────────────────────────────────
 
-async function latestBackup() {
-  try {
-    const files = (await readdir(BACKUP_DIR)).filter((f) => /^erp-.*\.sql\.gz$/.test(f));
-    const withTimes = await Promise.all(files.map(async (f) => ({ file: f, ...(await stat(path.join(BACKUP_DIR, f))) })));
-    withTimes.sort((a, b) => b.mtimeMs - a.mtimeMs);
-    const last = withTimes[0];
-    return { available: true, count: files.length, latest: last ? { file: last.file, at: last.mtime, bytes: last.size } : null };
-  } catch {
-    return { available: false, count: 0, latest: null };
-  }
-}
-
-router.get('/overview', async (_req, res) => {
-  const [users, leads, quotations, orders, customers, products, openPOs, dbSize, backups] = await Promise.all([
+router.get('/dashboard', async (_req, res) => {
+  const now = new Date();
+  const startOfDay = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  const weekAgo = new Date(now.getTime() - 7 * 86400000);
+  const superRoleIds = (await prisma.rolePermission.findMany({ where: { permission: { in: ['*', 'system:admin'] } }, select: { roleId: true } })).map((r) => r.roleId);
+  const [counts, users, signedInToday, superAdmins, superWith2fa, failed, recent, settings, backups, h] = await Promise.all([
+    Promise.all([
+      prisma.lead.count(),
+      prisma.quotation.count(),
+      prisma.salesOrder.count(),
+      prisma.customer.count(),
+      prisma.product.count({ where: { active: true } }),
+      prisma.purchaseOrder.count({ where: { status: { in: ['ORDERED', 'PARTIAL'] } } }),
+    ]),
     prisma.user.count({ where: { active: true } }),
-    prisma.lead.count(),
-    prisma.quotation.count(),
-    prisma.salesOrder.count(),
-    prisma.customer.count(),
-    prisma.product.count({ where: { active: true } }),
-    prisma.purchaseOrder.count({ where: { status: { in: ['ORDERED', 'PARTIAL'] } } }),
-    prisma.$queryRaw<{ size: bigint }[]>`SELECT pg_database_size(current_database()) AS size`,
-    latestBackup(),
+    prisma.user.count({ where: { active: true, lastLoginAt: { gte: startOfDay } } }),
+    prisma.user.count({ where: { active: true, roleId: { in: superRoleIds } } }),
+    prisma.user.count({ where: { active: true, roleId: { in: superRoleIds }, totpEnabledAt: { not: null } } }),
+    prisma.auditLog.findMany({ where: { action: 'LOGIN_FAILED', createdAt: { gte: weekAgo } }, orderBy: { id: 'desc' }, take: 10 }),
+    prisma.auditLog.findMany({ where: { action: { not: 'LOGIN_FAILED' } }, orderBy: { id: 'desc' }, take: 10, include: { user: { select: { name: true } } } }),
+    prisma.companySetting.findUnique({ where: { id: 1 }, select: { maintenanceMode: true, maintenanceMessage: true, announcement: true, announcementLevel: true } }),
+    listBackups(),
+    health(),
   ]);
+  const [leads, quotations, orders, customers, products, openPOs] = counts;
+  const failedCount = await prisma.auditLog.count({ where: { action: 'LOGIN_FAILED', createdAt: { gte: weekAgo } } });
   res.json({
-    counts: { users, leads, quotations, orders, customers, products, openPOs },
-    databaseBytes: Number(dbSize[0]?.size ?? 0),
-    startedAt,
-    serverTime: new Date(),
-    backups,
+    counts: { leads, quotations, orders, customers, products, openPOs },
+    users: { active: users, signedInToday, superAdmins, superWith2fa },
+    failedLogins: { count: failedCount, latest: failed },
+    recent,
+    system: settings,
+    backups: { available: backups.available, count: backups.files.length, latest: backups.files[0] ?? null },
+    health: h,
   });
+});
+
+router.get('/health', async (_req, res) => {
+  res.json(await health());
+});
+
+// ───────────────────────────── System controls ──────────────────────────────
+
+const systemBody = z.object({
+  maintenanceMode: z.boolean(),
+  maintenanceMessage: z.string().trim().max(500).optional().nullable(),
+  announcement: z.string().trim().max(500).optional().nullable(),
+  announcementLevel: z.enum(['info', 'warning']).optional().nullable(),
+});
+
+router.put('/system', async (req, res) => {
+  const data = systemBody.parse(req.body);
+  const saved = await prisma.companySetting.update({
+    where: { id: 1 },
+    data: { ...data, maintenanceMessage: data.maintenanceMessage || null, announcement: data.announcement || null },
+    select: { maintenanceMode: true, maintenanceMessage: true, announcement: true, announcementLevel: true },
+  });
+  invalidateSystemState();
+  audit(req.user!.id, 'UPDATE', 'System', 1, saved);
+  res.json(saved);
+});
+
+// ──────────────────────────── Backups and export ────────────────────────────
+
+router.get('/backups', async (_req, res) => {
+  res.json(await listBackups());
+});
+
+router.post('/backups', async (req, res) => {
+  const made = await runBackup();
+  audit(req.user!.id, 'BACKUP', 'System', undefined, { file: made.file, bytes: made.bytes });
+  res.json(made);
+});
+
+router.get('/backups/:file', async (req, res) => {
+  const full = backupPath(String(req.params.file));
+  audit(req.user!.id, 'DOWNLOAD_BACKUP', 'System', undefined, { file: path.basename(full) });
+  res.download(full, path.basename(full));
+});
+
+router.get('/export', async (req, res) => {
+  const buf = await exportWorkbook();
+  audit(req.user!.id, 'EXPORT', 'System', undefined, { bytes: buf.length });
+  const date = backupFileName().slice(4, 12);
+  res.setHeader('Content-Type', 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  res.setHeader('Content-Disposition', `attachment; filename="erp-export-${date}.xlsx"`);
+  res.send(buf);
+});
+
+// ───────────────────────────────── Security ─────────────────────────────────
+
+/** Users with their sign-in and two-step state, for the portal's Users and Security pages. */
+router.get('/users-security', async (_req, res) => {
+  const users = await prisma.user.findMany({
+    select: { id: true, totpEnabledAt: true, lastLoginAt: true },
+  });
+  res.json(Object.fromEntries(users.map((u) => [u.id, { twoFactor: !!u.totpEnabledAt, lastLoginAt: u.lastLoginAt }])));
+});
+
+router.get('/failed-logins', async (req, res) => {
+  const days = Math.min(90, Math.max(1, Number(req.query.days) || 30));
+  const since = new Date(Date.now() - days * 86400000);
+  res.json(await prisma.auditLog.findMany({ where: { action: 'LOGIN_FAILED', createdAt: { gte: since } }, orderBy: { id: 'desc' }, take: 500 }));
+});
+
+/** Signs a user out on every device (their current access token lapses within 15 minutes). */
+router.post('/users/:id/sign-out', async (req, res) => {
+  const id = parseId(req.params.id);
+  await prisma.user.update({ where: { id }, data: { tokenVersion: { increment: 1 } } });
+  audit(req.user!.id, 'SIGN_OUT_EVERYWHERE', 'User', id);
+  res.json({ ok: true });
+});
+
+/** Turns off someone's two-step verification, e.g. after a lost phone. */
+router.post('/users/:id/reset-2fa', async (req, res) => {
+  const id = parseId(req.params.id);
+  await prisma.user.update({ where: { id }, data: { totpSecret: null, totpEnabledAt: null, tokenVersion: { increment: 1 } } });
+  audit(req.user!.id, 'RESET_2FA', 'User', id);
+  res.json({ ok: true });
+});
+
+/** A 30-minute, read-only session as another user, to see what they see. */
+router.post('/impersonate/:id', async (req, res) => {
+  const id = parseId(req.params.id);
+  const target = await loadUser(id);
+  if (!target) throw notFound('User');
+  if (!target.active) throw badRequest('This account is disabled');
+  if (isSuperPermissionSet(target.auth.permissions)) throw badRequest('Super admins cannot be viewed as');
+  audit(req.user!.id, 'IMPERSONATE', 'User', id, { name: target.auth.name });
+  res.json({ accessToken: signImpersonationToken(target.auth, req.user!.id), user: { ...target.auth, impersonatorId: req.user!.id } });
 });
 
 // ─────────────────────────────── Activity log ───────────────────────────────

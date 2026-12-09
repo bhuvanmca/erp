@@ -41,3 +41,30 @@ body {
   background: linear-gradient(135deg, #0b2545 0%, #13315c 60%, #1f6feb 140%);
   padding: 16px;
 }
+
+/* Super admin portal: a darker, distinct look so it is never mistaken for the ERP. */
+.sa-login-page {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: radial-gradient(circle at 30% 20%, #2a1f4a 0%, #120d24 55%, #07050f 100%);
+  padding: 16px;
+}
+.sa-logo {
+  height: 56px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 0 20px;
+  color: #fff;
+  font-weight: 600;
+  font-size: 15px;
+  letter-spacing: 0.2px;
+}
+.sa-logo small {
+  display: block;
+  font-weight: 400;
+  font-size: 11px;
+  color: #b9a8f0;
+}

@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react';
 import { Outlet, useLocation, useNavigate } from 'react-router-dom';
-import { App, Avatar, Button, Drawer, Dropdown, Form, Grid, Input, Layout, Menu, Modal, Typography, type MenuProps } from 'antd';
+import { Alert, App, Avatar, Button, Drawer, Dropdown, Form, Grid, Input, Layout, Menu, Modal, Typography, type MenuProps } from 'antd';
 import {
   AppstoreOutlined, DashboardOutlined, DatabaseOutlined, FileTextOutlined, KeyOutlined, LogoutOutlined, MenuOutlined,
   SettingOutlined, ShoppingCartOutlined, ShoppingOutlined, TeamOutlined, ToolOutlined, UserOutlined,
@@ -50,7 +50,7 @@ const NAV: Item[] = [
     key: 'admin', label: 'Administration', icon: <SettingOutlined />,
     children: [
       { key: '/admin/users', label: 'Users', perms: ['users:read', 'users:write'] },
-      { key: '/admin', label: 'Super admin', perms: ['system:admin'] },
+      { key: '/superadmin', label: 'Super admin portal', perms: ['system:admin'] },
     ],
   },
 ];
@@ -91,7 +91,9 @@ function ChangePasswordModal({ open, onClose }: { open: boolean; onClose: () => 
 }
 
 export default function AppLayout() {
-  const { user, settings, can, hasFeature, logout } = useAuth();
+  const { user, settings, can, hasFeature, logout, endViewAs } = useAuth();
+  const announcement = settings?.announcement?.trim();
+  const [dismissed, setDismissed] = useState(() => localStorage.getItem('erp.announcementDismissed'));
   const navigate = useNavigate();
   const location = useLocation();
   const screens = Grid.useBreakpoint();
@@ -174,6 +176,32 @@ export default function AppLayout() {
           <div style={{ background: '#fff', padding: '8px 16px', borderBottom: '1px solid #eee' }}>
             <ViewFilterBar />
           </div>
+        )}
+        {user?.impersonatorId && (
+          <Alert
+            type="error"
+            banner
+            showIcon
+            message={`Viewing as ${user.name} (${user.roleName}), read-only. Nothing can be saved in this tab.`}
+            action={
+              <Button size="small" danger onClick={endViewAs}>
+                End
+              </Button>
+            }
+          />
+        )}
+        {announcement && dismissed !== announcement && (
+          <Alert
+            type={settings?.announcementLevel === 'warning' ? 'warning' : 'info'}
+            banner
+            showIcon
+            closable
+            message={announcement}
+            onClose={() => {
+              localStorage.setItem('erp.announcementDismissed', announcement);
+              setDismissed(announcement);
+            }}
+          />
         )}
         <Layout.Content className="app-content">
           <Outlet />

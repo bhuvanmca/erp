@@ -4,6 +4,7 @@ import helmet from 'helmet';
 import cookieParser from 'cookie-parser';
 import { config } from './config';
 import { requireAuth } from './middleware/auth';
+import { maintenanceGate } from './lib/system';
 import { errorHandler, notFoundHandler } from './middleware/error';
 import authRoutes from './modules/auth/routes';
 import userRoutes from './modules/users/routes';
@@ -39,6 +40,7 @@ export function createApp() {
 
   const api = express.Router();
   api.use(requireAuth);
+  api.use(maintenanceGate);
   api.use('/users', userRoutes);
   api.use('/roles', roleRoutes);
   api.use('/settings', settingsRoutes);

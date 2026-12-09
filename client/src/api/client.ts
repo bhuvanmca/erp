@@ -19,6 +19,18 @@ export const setSessionExpiredHandler = (fn: () => void) => {
   onSessionExpired = fn;
 };
 
+/** In a view-as tab the session is a fixed, read-only token: it is never refreshed. */
+let viewAsMode = false;
+export const setViewAsMode = (on: boolean) => {
+  viewAsMode = on;
+};
+
+/** Called when the server answers 503 "under maintenance". */
+let onMaintenance: (message: string) => void = () => {};
+export const setMaintenanceHandler = (fn: (message: string) => void) => {
+  onMaintenance = fn;
+};
+
 /** Gets a new access token; concurrent 401s share one refresh call. */
 export function refreshAccessToken(): Promise<string | null> {
   refreshing ??= axios
@@ -39,6 +51,12 @@ api.interceptors.response.use(
   (r) => r,
   async (error: AxiosError) => {
     const cfg = error.config as (InternalAxiosRequestConfig & { _retried?: boolean }) | undefined;
+    const body = error.response?.data as { error?: string; details?: { maintenance?: boolean } } | undefined;
+    if (error.response?.status === 503 && body?.details?.maintenance) onMaintenance(body.error ?? 'Under maintenance');
+    if (error.response?.status === 401 && viewAsMode) {
+      onSessionExpired();
+      return Promise.reject(error);
+    }
     if (error.response?.status === 401 && cfg && !cfg._retried && !cfg.url?.startsWith('/auth/')) {
       cfg._retried = true;
       const token = await refreshAccessToken();

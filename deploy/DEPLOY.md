@@ -207,6 +207,24 @@ cd ~/erp && docker compose ps                      # all three running, api "hea
 tailscale status && sudo tailscale funnel status   # "Funnel on"? If "Logged out": sudo tailscale up
 ```
 
+## 10. Super admin portal
+
+Super admins have their own sign-in at `/superadmin` (for example `https://bhuvan.taild65c56.ts.net/superadmin`). It has the dashboard
+(Pi health, last backup, failed sign-ins), users, roles, company settings, the activity log, fixing records, security (two-step
+verification), backups and data export, and system controls (maintenance mode, announcement banner).
+
+- **Back up now** in the portal runs `pg_dump` inside the api container and writes to `~/erp/backups`, next to the nightly backups.
+- **Lost phone, two-step verification:** another super admin can use *Reset 2-step* on the Users page. If you are the only super
+  admin, run on the Pi:
+
+  ```sh
+  docker compose exec api node dist/scripts/reset-2fa.js you@example.com
+  ```
+
+  Then sign in with your password and set two-step verification up again from *Security*.
+- **Maintenance mode** locks everyone but super admins out. If you lock yourself out somehow, turn it off from the SQL console:
+  `docker compose exec db psql -U erp -d erp -c 'update "CompanySetting" set "maintenanceMode" = false'`
+
 ## Useful commands
 
 ```bash
