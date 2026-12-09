@@ -156,9 +156,8 @@ export default function PODetail() {
             <Descriptions size="small" column={1}>
               <Descriptions.Item label="Deliver to">{po.warehouse.name}</Descriptions.Item>
               <Descriptions.Item label="Expected">{date(po.expectedDate)}</Descriptions.Item>
-              <Descriptions.Item label="Tax">{po.isInterState ? 'IGST' : 'CGST + SGST'}</Descriptions.Item>
-              <Descriptions.Item label="Total">
-                {inr(po.taxableTotal)} + tax {inr(po.taxTotal)} = <b>{inr(po.grandTotal)}</b>
+              <Descriptions.Item label="Total price (incl. GST)">
+                <b>{inr(po.grandTotal)}</b>
               </Descriptions.Item>
               {po.notes && <Descriptions.Item label="Notes">{po.notes}</Descriptions.Item>}
             </Descriptions>
@@ -175,11 +174,7 @@ export default function PODetail() {
           columns={[
             { title: 'Product', render: (_, i: any) => `${i.product.sku} · ${i.product.name}` },
             { title: 'Qty', align: 'right', render: (_, i: any) => `${qty(i.qty)} ${i.product.unit}` },
-            { title: 'Rate', dataIndex: 'rate', align: 'right', render: inr },
-            { title: 'GST %', dataIndex: 'gstRate', align: 'right', render: qty },
-            { title: 'Taxable', dataIndex: 'taxable', align: 'right', render: inr },
-            { title: 'Tax', dataIndex: 'tax', align: 'right', render: inr },
-            { title: 'Total', dataIndex: 'total', align: 'right', render: inr },
+            { title: 'Price with GST', dataIndex: 'total', align: 'right', render: inr },
             {
               title: 'Received',
               align: 'right',
