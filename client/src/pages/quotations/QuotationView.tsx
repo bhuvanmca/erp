@@ -11,7 +11,15 @@ import { date, dateTime, inr, phone, qty } from '../../lib/format';
 import { label } from '../../lib/labels';
 
 /** Totals block shared by quotation and order views. */
-export function DocTotals({ doc }: { doc: any }) {
+export function DocTotals({ doc, gstInclusive }: { doc: any; gstInclusive?: boolean }) {
+  if (gstInclusive)
+    return (
+      <Descriptions size="small" column={1} bordered style={{ maxWidth: 340, marginLeft: 'auto', marginTop: 12 }}>
+        <Descriptions.Item label={<b>Total price (incl. GST)</b>}>
+          <b>{inr(doc.grandTotal)}</b>
+        </Descriptions.Item>
+      </Descriptions>
+    );
   return (
     <Descriptions size="small" column={1} bordered style={{ maxWidth: 340, marginLeft: 'auto', marginTop: 12 }}>
       <Descriptions.Item label="Taxable value">{inr(doc.taxableTotal)}</Descriptions.Item>
@@ -30,6 +38,15 @@ export function DocTotals({ doc }: { doc: any }) {
     </Descriptions>
   );
 }
+
+/** Item columns with only the GST-inclusive price, no tax breakdown. */
+export const itemColumnsInclGst = () => [
+  { title: '#', render: (_: unknown, __: unknown, i: number) => i + 1, width: 40 },
+  { title: 'Description', dataIndex: 'description' },
+  { title: 'HSN/SAC', dataIndex: 'hsn' },
+  { title: 'Qty', render: (_: unknown, r: any) => `${qty(r.qty)} ${r.unit}`, align: 'right' as const },
+  { title: 'Price with GST', dataIndex: 'total', render: inr, align: 'right' as const },
+];
 
 export const itemColumns = (interState: boolean) => [
   { title: '#', render: (_: unknown, __: unknown, i: number) => i + 1, width: 40 },
