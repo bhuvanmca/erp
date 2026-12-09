@@ -48,7 +48,7 @@ export function registerSolarExtension() {
       if (s) await tx.solarSystem.create({ data: { ...pick(s), salesOrderId: orderId } });
     },
 
-    quotationPdf(q) {
+    salesDocPdf(q) {
       const s = q.solarSystem;
       if (!s) return [];
       const subsidy = Number(s.subsidyAmount);

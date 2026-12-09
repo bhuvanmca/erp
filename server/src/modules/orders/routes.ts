@@ -10,6 +10,7 @@ import { r3 } from '../../lib/money';
 import { mergedInclude } from '../../lib/extensions';
 import { requirePermission } from '../../middleware/auth';
 import { itemSchema, priceDocument } from '../quotations/service';
+import { orderPdf, pdfFileName } from '../quotations/pdf';
 import { checkSerials, moveStock, takeSerials } from '../inventory/service';
 
 const router = Router();
@@ -56,6 +57,14 @@ router.get('/', read, async (req, res) => {
 
 router.get('/:id', read, async (req, res) => {
   res.json(await getDetail(parseId(req.params.id)));
+});
+
+router.get('/:id/pdf', read, async (req, res) => {
+  const order = await getDetail(parseId(req.params.id));
+  const pdf = await orderPdf(order);
+  res.setHeader('Content-Type', 'application/pdf');
+  res.setHeader('Content-Disposition', `inline; filename="${pdfFileName(order.number)}"`);
+  res.send(pdf);
 });
 
 /** Direct order without a quotation (e.g. counter sale). */

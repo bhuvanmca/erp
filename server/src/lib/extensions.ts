@@ -17,9 +17,9 @@ export interface SalesDocExtension {
   saveForQuotation(tx: Tx, quotationId: number, data: unknown): Promise<void>;
   copyQuotation(tx: Tx, fromQuotationId: number, toQuotationId: number): Promise<void>;
   copyToOrder(tx: Tx, quotationId: number, orderId: number): Promise<void>;
-  /** Extra content placed under the item table of the quotation PDF. */
+  /** Extra content placed under the item table of the quotation and sales order PDFs. */
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  quotationPdf?(quotation: any): Content[];
+  salesDocPdf?(doc: any): Content[];
 }
 
 export const salesDocExtensions: SalesDocExtension[] = [];

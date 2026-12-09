@@ -10,7 +10,7 @@ import { getFeatures } from '../../lib/features';
 import { mergedInclude, salesDocExtensions } from '../../lib/extensions';
 import { can, requirePermission } from '../../middleware/auth';
 import { copyItem, itemSchema, priceDocument } from './service';
-import { quotationPdf } from './pdf';
+import { pdfFileName, quotationPdf } from './pdf';
 import rateLimit from 'express-rate-limit';
 import { config } from '../../config';
 import { notFound } from '../../lib/http';
@@ -274,8 +274,6 @@ router.get('/:id/pdf', read, async (req, res) => {
 });
 
 // ---- Sending to the customer: staff open a pre-filled email or WhatsApp message containing a PDF link ----
-
-const pdfFileName = (number: string) => `${number.replace(/[/\\]/g, '-')}.pdf`;
 
 function markLeadQuoted(tx: Tx, leadId: number) {
   return tx.lead.updateMany({ where: { id: leadId, status: { notIn: ['WON', 'LOST'] } }, data: { status: 'QUOTED' } });

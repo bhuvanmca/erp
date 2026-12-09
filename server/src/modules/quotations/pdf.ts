@@ -4,12 +4,39 @@ import { amountInWordsINR } from '../../lib/words';
 import { salesDocExtensions } from '../../lib/extensions';
 import { getSettings } from '../settings/routes';
 
+interface DocOptions {
+  title: string; // PDF metadata title
+  heading: string; // e.g. QUOTATION, shown top right
+  meta: string[]; // lines under the heading: number, dates, references
+}
+
+/** Quotation PDF. */
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-export async function quotationPdf(q: any): Promise<Buffer> {
+export const quotationPdf = (q: any) =>
+  salesDocPdf(q, {
+    title: `Quotation ${q.number}`,
+    heading: 'QUOTATION',
+    meta: [`No: ${q.number}`, `Date: ${dateFmt(q.quoteDate)}`, `Valid until: ${dateFmt(q.validUntil)}`],
+  });
+
+/** Sales order PDF. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+export const orderPdf = (o: any) =>
+  salesDocPdf(o, {
+    title: `Sales order ${o.number}`,
+    heading: 'SALES ORDER',
+    meta: [`No: ${o.number}`, `Date: ${dateFmt(o.orderDate)}`, ...(o.quotation ? [`Quotation: ${o.quotation.number}`] : [])],
+  });
+
+/** File name for a document's PDF: its number, with slashes made safe. */
+export const pdfFileName = (number: string) => `${number.replace(/[/\\]/g, '-')}.pdf`;
+
+/** Layout shared by quotation and sales order PDFs. Prices are shown with GST included. */
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+async function salesDocPdf(q: any, o: DocOptions): Promise<Buffer> {
   const s = await getSettings();
   const c = q.customer;
 
-  // Prices are shown with GST included; the tax breakdown is not printed.
   const head: TableCell[] = ['#', 'Description', 'Qty', 'Price with GST'].map((t) => ({ text: t, bold: true, fillColor: '#eef2f7' }));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rows: TableCell[][] = q.items.map((i: any, idx: number) => [
@@ -27,11 +54,11 @@ export async function quotationPdf(q: any): Promise<Buffer> {
     ],
   ];
 
-  const extra: Content[] = salesDocExtensions.flatMap((e) => (e.quotationPdf ? e.quotationPdf(q) : []));
+  const extra: Content[] = salesDocExtensions.flatMap((e) => (e.salesDocPdf ? e.salesDocPdf(q) : []));
   const lines = (...parts: (string | null | undefined)[]) => parts.filter(Boolean).join('\n');
 
   return renderPdf({
-    info: { title: `Quotation ${q.number}` },
+    info: { title: o.title },
     content: [
       {
         columns: [
@@ -43,10 +70,8 @@ export async function quotationPdf(q: any): Promise<Buffer> {
           {
             width: 'auto',
             stack: [
-              { text: 'QUOTATION', fontSize: 14, bold: true, alignment: 'right', color: '#1f4e79' },
-              { text: `No: ${q.number}`, alignment: 'right' },
-              { text: `Date: ${dateFmt(q.quoteDate)}`, alignment: 'right' },
-              { text: `Valid until: ${dateFmt(q.validUntil)}`, alignment: 'right' },
+              { text: o.heading, fontSize: 14, bold: true, alignment: 'right', color: '#1f4e79' },
+              ...o.meta.map((text) => ({ text, alignment: 'right' as const })),
             ],
           },
         ],

@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { Alert, App, Button, Card, Col, Descriptions, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Spin, Table, Tag } from 'antd';
-import { CheckOutlined, ExportOutlined, PlayCircleOutlined, StopOutlined } from '@ant-design/icons';
+import { CheckOutlined, ExportOutlined, FilePdfOutlined, PlayCircleOutlined, StopOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api, errorMessage, type Paged } from '../../api/client';
+import { api, errorMessage, openPdf, type Paged } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { PageHeader, StatusTag, WarehouseSelect } from '../../components/common';
 import { date, phone, qty } from '../../lib/format';
@@ -137,6 +137,9 @@ export default function OrderDetail() {
         sub={`${o.customer.name} · ${date(o.orderDate)}`}
         extra={
           <>
+            <Button icon={<FilePdfOutlined />} onClick={() => openPdf(`/orders/${id}/pdf`).catch((e) => message.error(errorMessage(e)))}>
+              PDF
+            </Button>
             {can('inventory:write') && open && (
               <Button type="primary" icon={<ExportOutlined />} onClick={() => setIssueOpen(true)}>
                 Issue material
