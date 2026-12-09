@@ -7,7 +7,8 @@ import { SheetError, parseNumber, type Cell } from '../leads/import';
 
 type Field =
   | 'sku' | 'name' | 'type' | 'category' | 'brand' | 'model' | 'unit' | 'hsn' | 'gstRate'
-  | 'purchasePrice' | 'salePrice' | 'warrantyMonths' | 'isSerialized' | 'reorderLevel' | 'active';
+  | 'purchasePrice' | 'salePrice' | 'warrantyMonths' | 'isSerialized' | 'reorderLevel' | 'active'
+  | 'openingStock' | 'openingSerials';
 
 /** Values read from one row. A field is absent when its column is missing or the cell is blank. */
 export interface ImportedProduct {
@@ -27,6 +28,10 @@ export interface ImportedProduct {
   isSerialized?: boolean;
   reorderLevel?: number;
   active?: boolean;
+  /** Quantity on hand to bring in as opening stock. */
+  openingStock?: number;
+  /** Serial numbers of that opening stock, for serial-tracked products. */
+  openingSerials?: string[];
 }
 
 export interface ParsedProducts {
@@ -43,6 +48,11 @@ export function productHeader(text: string): Field | null {
   if (!n) return null;
   if (['sku', 'code', 'itemcode', 'productcode', 'skucode', 'partno', 'partnumber', 'articleno'].includes(n)) return 'sku';
   if (n.includes('hsn') || n.includes('sac')) return 'hsn';
+  // Before the GST test: "openingstock" contains "gst".
+  if (n.includes('serial') && (n.includes('opening') || n.includes('list') || n.includes('nos'))) return 'openingSerials';
+  if (n.includes('opening') || ['stock', 'qty', 'quantity', 'onhand', 'qtyonhand', 'stockqty', 'currentstock', 'closingstock', 'balanceqty'].includes(n)) {
+    return 'openingStock';
+  }
   if ((n.includes('gst') || n.includes('tax')) && !n.includes('price') && !n.includes('amount') && !n.includes('incl')) return 'gstRate';
   if (n.includes('purchase') || n.includes('cost') || n.includes('buy')) return 'purchasePrice';
   if (n.includes('sale') || n.includes('sell') || n.includes('mrp') || n.includes('price') || n === 'rate') return 'salePrice';
@@ -173,6 +183,9 @@ export function parseProductSheet(rows: Cell[][]): ParsedProducts {
     set('isSerialized', yes(get('isSerialized')));
     set('reorderLevel', parseNumber(get('reorderLevel')) ?? undefined);
     set('active', yes(get('active')));
+    set('openingStock', parseNumber(get('openingStock')) ?? undefined);
+    const serials = text(get('openingSerials'))?.split(/[,;\s]+/).map((x) => x.trim()).filter(Boolean);
+    if (serials?.length) p.openingSerials = [...new Set(serials)];
 
     if (p.gstRate !== undefined && (p.gstRate < 0 || p.gstRate > 40)) {
       errors.push({ row: rowNo, reason: `GST ${p.gstRate}% is not a valid rate` });

@@ -48,6 +48,22 @@ describe('product import', () => {
     ]);
   });
 
+  it('reads opening stock and its serial numbers', () => {
+    expect(productHeader('Opening stock')).toBe('openingStock');
+    expect(productHeader('Qty')).toBe('openingStock');
+    expect(productHeader('Opening serials')).toBe('openingSerials');
+    expect(productHeader('Track serial numbers')).toBe('isSerialized');
+    const r = parseProductSheet([
+      ['Name', 'Track serial numbers', 'Opening stock', 'Opening serials'],
+      ['Inverter 5 kW', 'Yes', 2, 'INV001, INV002; INV002'],
+      ['Cable 4 sq.mm', 'No', '150.5', null],
+    ]);
+    expect(r.products).toEqual([
+      { row: 2, name: 'Inverter 5 kW', isSerialized: true, openingStock: 2, openingSerials: ['INV001', 'INV002'] },
+      { row: 3, name: 'Cable 4 sq.mm', isSerialized: false, openingStock: 150.5 },
+    ]);
+  });
+
   it('refuses a sheet without a recognisable header', () => {
     expect(() => parseProductSheet([['a', 'b'], ['c', 'd']])).toThrow(/header row/);
   });

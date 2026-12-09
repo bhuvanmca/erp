@@ -3,7 +3,8 @@ import { Alert, App, Button, Checkbox, Form, Modal, Select, Space, Table, Tag, T
 import { DownloadOutlined, InboxOutlined } from '@ant-design/icons';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage } from '../../api/client';
-import { inr } from '../../lib/format';
+import { WarehouseSelect } from '../../components/common';
+import { inr, qty } from '../../lib/format';
 
 type Cell = string | number | boolean | null;
 interface Sheet {
@@ -17,17 +18,21 @@ interface Result {
   skipped: { row: number; reason: string }[];
   errors: { row: number; reason: string }[];
   newCategories: string[];
+  stockNotes: { row: number; reason: string }[];
+  stock: { warehouse: string | null; products: number; value: number };
   preview: {
     row: number; action: 'new' | 'update'; sku: string; name: string; category: string | null; type: string | null;
     unit: string | null; hsn: string | null; gstRate: number | null; purchasePrice: number | null; salePrice: number | null;
+    openingStock: number | null;
   }[];
   imported?: number;
 }
 
 const TEMPLATE = [
-  ['SKU', 'Name', 'Category', 'Type', 'Brand', 'Model', 'Unit', 'HSN/SAC', 'GST %', 'Purchase price', 'Sale price', 'Warranty (months)', 'Serial numbers', 'Reorder level'],
-  ['PV-540', 'Mono PERC Solar Module 540 Wp', 'Panels', 'Goods', 'Waaree', 'WS-540', 'Nos', '8541', '5', '13000', '15500', '300', 'Yes', '20'],
-  ['SVC-INSTALL', 'Installation, Testing & Commissioning', 'Services', 'Service', '', '', 'kW', '995461', '18', '0', '3000', '', 'No', '0'],
+  ['SKU', 'Name', 'Category', 'Type', 'Brand', 'Model', 'Unit', 'HSN/SAC', 'GST %', 'Purchase price', 'Sale price', 'Warranty (months)', 'Track serial numbers', 'Reorder level', 'Opening stock', 'Opening serials'],
+  ['INV-5K', 'On-grid Inverter 5 kW', 'Inverters', 'Goods', 'GridMax', 'GM-5K', 'Nos', '8504', '5', '38000', '45000', '60', 'Yes', '2', '2', 'GM5K0001, GM5K0002'],
+  ['CBL-DC4', 'DC Solar Cable 4 sq.mm', 'Cables', 'Goods', '', '', 'Mtr', '8544', '18', '48', '65', '', 'No', '100', '500', ''],
+  ['SVC-INSTALL', 'Installation, Testing & Commissioning', 'Services', 'Service', '', '', 'kW', '995461', '18', '0', '3000', '', 'No', '0', '', ''],
 ];
 
 const csvCell = (v: string) => (/[",\n]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v);
@@ -91,6 +96,7 @@ export default function ProductImport({ onClose }: { onClose: () => void }) {
   const [sheets, setSheets] = useState<Sheet[]>([]);
   const [sheetName, setSheetName] = useState<string>();
   const [updateExisting, setUpdateExisting] = useState(true);
+  const [warehouseId, setWarehouseId] = useState<number | undefined>();
   const [result, setResult] = useState<Result | null>(null);
   const [reading, setReading] = useState(false);
   const sheet = sheets.find((s) => s.sheet === sheetName);
@@ -119,13 +125,14 @@ export default function ProductImport({ onClose }: { onClose: () => void }) {
   };
 
   const run = useMutation({
-    mutationFn: async (dryRun: boolean) => (await api.post<Result>('/products/import', { rows: sheet!.rows, updateExisting, dryRun }, { timeout: 180_000 })).data,
+    mutationFn: async (dryRun: boolean) => (await api.post<Result>('/products/import', { rows: sheet!.rows, updateExisting, warehouseId, dryRun }, { timeout: 180_000 })).data,
     onSuccess: (r, dryRun) => {
       setResult(r);
       if (!dryRun) {
         message.success(`Imported ${r.imported} products`);
         qc.invalidateQueries({ queryKey: ['/products'] });
         qc.invalidateQueries({ queryKey: ['/categories'] });
+        qc.invalidateQueries({ queryKey: ['/inventory'] });
       }
     },
     onError: (e) => message.error(errorMessage(e)),
@@ -133,7 +140,13 @@ export default function ProductImport({ onClose }: { onClose: () => void }) {
 
   const done = result?.imported != null;
   const total = result ? result.created + result.updated : 0;
-  const problems = result ? [...result.errors.map((e) => ({ ...e, kind: 'Problem' })), ...result.skipped.map((e) => ({ ...e, kind: 'Skipped' }))].sort((a, b) => a.row - b.row) : [];
+  const problems = result
+    ? [
+        ...result.errors.map((e) => ({ ...e, kind: 'Problem' })),
+        ...result.skipped.map((e) => ({ ...e, kind: 'Skipped' })),
+        ...result.stockNotes.map((e) => ({ ...e, kind: 'Stock' })),
+      ].sort((a, b) => a.row - b.row)
+    : [];
 
   return (
     <Modal
@@ -179,7 +192,7 @@ export default function ProductImport({ onClose }: { onClose: () => void }) {
             <p className="ant-upload-text">{reading ? 'Reading…' : fileName ? `${fileName}: click to choose another file` : 'Click or drop an .xlsx or .csv file here'}</p>
             <p className="ant-upload-hint">
               Needs a header row with a Name column and at least one more, such as SKU, Category, Unit, HSN/SAC, GST %, Purchase price, Sale price, Brand,
-              Model, Warranty, Serial numbers or Reorder level. Sale price is the rate before GST.
+              Model, Warranty, Track serial numbers, Reorder level, Opening stock and Opening serials. Sale price is the rate before GST.
             </p>
           </Upload.Dragger>
           <Space wrap style={{ marginTop: 12 }}>
@@ -203,6 +216,16 @@ export default function ProductImport({ onClose }: { onClose: () => void }) {
                   />
                 </Form.Item>
               )}
+              <Form.Item label="Opening stock goes into" tooltip="Only used when the sheet has an Opening stock column">
+                <WarehouseSelect
+                  style={{ minWidth: 200 }}
+                  value={warehouseId}
+                  onChange={(v) => {
+                    setWarehouseId(v);
+                    setResult(null);
+                  }}
+                />
+              </Form.Item>
               <Form.Item>
                 <Checkbox
                   checked={updateExisting}
@@ -235,11 +258,17 @@ export default function ProductImport({ onClose }: { onClose: () => void }) {
             description={
               <>
                 Columns read: {result.columns.map((c) => <Tag key={c}>{c}</Tag>)}
+                {result.stock.products > 0 && (
+                  <div style={{ marginTop: 4 }}>
+                    Opening stock for {result.stock.products} product(s) into {result.stock.warehouse}, worth {inr(result.stock.value)} at purchase price.
+                  </div>
+                )}
                 {result.newCategories.length > 0 && <div style={{ marginTop: 4 }}>New categories: {result.newCategories.map((c) => <Tag key={c} color="blue">{c}</Tag>)}</div>}
                 {!done && (
                   <div style={{ marginTop: 4 }}>
                     Blank cells leave an existing product's value unchanged. New products without a SKU get one made from their name; missing GST defaults to 18%
-                    and missing unit to Nos.
+                    and missing unit to Nos. Opening stock is added only for products with no stock history in that warehouse, so importing the same file
+                    twice does not double it.
                   </div>
                 )}
               </>
@@ -248,7 +277,7 @@ export default function ProductImport({ onClose }: { onClose: () => void }) {
           {problems.length > 0 && (
             <>
               <Typography.Title level={5} style={{ marginTop: 16 }}>
-                Rows not imported
+                Rows to check
               </Typography.Title>
               <Table
                 size="small"
@@ -258,7 +287,7 @@ export default function ProductImport({ onClose }: { onClose: () => void }) {
                 dataSource={problems}
                 columns={[
                   { title: 'Row', dataIndex: 'row', width: 70 },
-                  { title: '', dataIndex: 'kind', width: 90, render: (v) => <Tag color={v === 'Problem' ? 'red' : 'default'}>{v}</Tag> },
+                  { title: '', dataIndex: 'kind', width: 90, render: (v) => <Tag color={v === 'Problem' ? 'red' : v === 'Stock' ? 'orange' : 'default'}>{v}</Tag> },
                   { title: 'Reason', dataIndex: 'reason' },
                 ]}
               />
@@ -286,6 +315,7 @@ export default function ProductImport({ onClose }: { onClose: () => void }) {
                   { title: 'GST', dataIndex: 'gstRate', render: (v) => (v != null ? `${v}%` : '') },
                   { title: 'Purchase', dataIndex: 'purchasePrice', align: 'right', render: (v) => (v != null ? inr(v) : '') },
                   { title: 'Sale', dataIndex: 'salePrice', align: 'right', render: (v) => (v != null ? inr(v) : '') },
+                  { title: 'Opening stock', dataIndex: 'openingStock', align: 'right', render: (v, r) => (v != null ? `${qty(v)} ${r.unit ?? ''}` : '') },
                 ]}
               />
             </>
