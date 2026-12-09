@@ -71,6 +71,10 @@ export default function CrudPage(p: CrudPageProps) {
     onError: (e) => message.error(errorMessage(e)),
   });
 
+  const noun = p.title.replace(/s$/, '').toLowerCase();
+  const deleteTitle = `Delete this ${noun}?`;
+  const deleteHint = 'If it is used anywhere, it is marked inactive instead.';
+
   const openForm = (row: any | null) => {
     setEditing(row);
     form.resetFields();
@@ -89,12 +93,16 @@ export default function CrudPage(p: CrudPageProps) {
           {
             title: '',
             key: 'actions',
-            width: 90,
+            fixed: 'right' as const, // stays in view when the table scrolls sideways
             render: (_: unknown, row: any) => (
               <Space size={4}>
-                <Button size="small" type="text" icon={<EditOutlined />} onClick={() => openForm(row)} aria-label="Edit" />
-                <Popconfirm title="Delete this record?" onConfirm={() => remove.mutate(row.id)}>
-                  <Button size="small" type="text" danger icon={<DeleteOutlined />} aria-label="Delete" />
+                <Button size="small" icon={<EditOutlined />} onClick={() => openForm(row)}>
+                  Edit
+                </Button>
+                <Popconfirm title={deleteTitle} description={deleteHint} okText="Delete" okButtonProps={{ danger: true }} onConfirm={() => remove.mutate(row.id)}>
+                  <Button size="small" danger icon={<DeleteOutlined />}>
+                    Delete
+                  </Button>
                 </Popconfirm>
               </Space>
             ),
@@ -149,12 +157,32 @@ export default function CrudPage(p: CrudPageProps) {
         }}
       />
       <Modal
-        title={`${editing ? 'Edit' : 'Add'} ${p.title.replace(/s$/, '').toLowerCase()}`}
+        title={`${editing ? 'Edit' : 'Add'} ${noun}`}
         open={open}
         onCancel={() => setOpen(false)}
         onOk={() => form.submit()}
         okText="Save"
         confirmLoading={save.isPending}
+        footer={(buttons) => (
+          <div style={{ display: 'flex', justifyContent: 'space-between' }}>
+            <span>
+              {editing && (
+                <Popconfirm
+                  title={deleteTitle}
+                  description={deleteHint}
+                  okText="Delete"
+                  okButtonProps={{ danger: true }}
+                  onConfirm={() => remove.mutate(editing.id, { onSuccess: () => setOpen(false) })}
+                >
+                  <Button danger icon={<DeleteOutlined />} loading={remove.isPending}>
+                    Delete
+                  </Button>
+                </Popconfirm>
+              )}
+            </span>
+            <Space>{buttons}</Space>
+          </div>
+        )}
         width={p.modalWidth ?? 640}
         destroyOnClose
       >
