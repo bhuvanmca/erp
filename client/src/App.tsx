@@ -19,6 +19,7 @@ import QuotationView from './pages/quotations/QuotationView';
 import OrderList from './pages/orders/OrderList';
 import OrderEditor from './pages/orders/OrderEditor';
 import OrderDetail from './pages/orders/OrderDetail';
+import OrderItemsEditor from './pages/orders/OrderItemsEditor';
 import Execution from './pages/execution/ExecutionPage';
 import Stock from './pages/inventory/Stock';
 import Movements from './pages/inventory/Movements';
@@ -71,6 +72,7 @@ export default function App() {
         <Route path="orders" element={g(['orders:read', 'orders:write'], <OrderList />)} />
         <Route path="orders/new" element={g(['orders:write'], <OrderEditor />)} />
         <Route path="orders/:id" element={g(['orders:read', 'orders:write'], <OrderDetail />)} />
+        <Route path="orders/:id/items" element={g(['orders:write'], <OrderItemsEditor />)} />
         <Route path="archive" element={g(['leads:read', 'leads:write'], <Archive />)} />
         <Route path="customers" element={<Navigate to="/archive" replace />} />
         <Route path="execution" element={g(EXEC, <Execution />)} />

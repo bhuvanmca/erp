@@ -192,6 +192,7 @@ export const cleanItems = (items: any[] = []) =>
 /** Stored items (Decimal strings) → editable form rows. */
 export const itemsToForm = (items: any[] = []) =>
   items.map((i) => ({
+    id: i.id, // lets the API update a stored line in place; ignored where not needed
     productId: i.productId,
     description: i.description,
     hsn: i.hsn ?? '',

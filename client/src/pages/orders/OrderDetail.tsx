@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Alert, App, Button, Card, Col, Descriptions, Input, InputNumber, Modal, Popconfirm, Row, Select, Space, Spin, Table, Tag } from 'antd';
-import { CheckOutlined, ExportOutlined, FilePdfOutlined, PlayCircleOutlined, StopOutlined } from '@ant-design/icons';
+import { CheckOutlined, EditOutlined, ExportOutlined, FilePdfOutlined, PlayCircleOutlined, StopOutlined } from '@ant-design/icons';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api, errorMessage, openPdf, type Paged } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
@@ -117,6 +117,7 @@ export default function OrderDetail() {
   const { message } = App.useApp();
   const qc = useQueryClient();
   const [issueOpen, setIssueOpen] = useState(false);
+  const navigate = useNavigate();
   const { data: o, isLoading } = useQuery({ queryKey: ['order', id], queryFn: async () => (await api.get(`/orders/${id}`)).data });
   const setStatus = useMutation({
     mutationFn: async (status: string) => api.post(`/orders/${id}/status`, { status }),
@@ -140,6 +141,11 @@ export default function OrderDetail() {
             <Button icon={<FilePdfOutlined />} onClick={() => openPdf(`/orders/${id}/pdf`).catch((e) => message.error(errorMessage(e)))}>
               PDF
             </Button>
+            {w && open && (
+              <Button icon={<EditOutlined />} onClick={() => navigate(`/orders/${id}/items`)}>
+                Edit items
+              </Button>
+            )}
             {can('inventory:write') && open && (
               <Button type="primary" icon={<ExportOutlined />} onClick={() => setIssueOpen(true)}>
                 Issue material

@@ -98,6 +98,49 @@ router.post('/', write, async (req, res) => {
   res.status(201).json(await getDetail(order.id));
 });
 
+/**
+ * Replaces the items of an open order and reprices it. A line sent with its `id` is updated in
+ * place, keeping what has been issued against it; lines left out are removed. A line with stock
+ * already issued must stay, keep its product, and keep at least the issued quantity.
+ */
+router.put('/:id/items', write, async (req, res) => {
+  const id = parseId(req.params.id);
+  const { items } = z
+    .object({ items: z.array(itemSchema.extend({ id: z.number().int().optional().nullable() })).min(1, 'Add at least one item') })
+    .parse(req.body);
+
+  const order = await prisma.$transaction(async (tx) => {
+    const order = await tx.salesOrder.findUniqueOrThrow({ where: { id }, include: { items: true } });
+    if (!['CONFIRMED', 'IN_PROGRESS'].includes(order.status)) throw badRequest(`A ${order.status.toLowerCase()} order cannot be edited`);
+
+    const existing = new Map(order.items.map((i) => [i.id, i]));
+    const kept = new Set<number>();
+    for (const line of items) {
+      if (line.id == null) continue;
+      const old = existing.get(line.id);
+      if (!old || kept.has(line.id)) throw badRequest('An item does not belong to this order');
+      kept.add(line.id);
+      const issued = Number(old.issuedQty);
+      if (issued > 0 && (line.productId ?? null) !== old.productId) throw badRequest(`"${old.description}" has stock issued against it, so its product cannot be changed`);
+      if (line.qty < issued) throw badRequest(`"${old.description}" has ${issued} ${old.unit} issued already; the quantity cannot be lower`);
+    }
+    for (const old of order.items) {
+      if (!kept.has(old.id) && Number(old.issuedQty) > 0) throw badRequest(`"${old.description}" has stock issued against it and cannot be removed`);
+    }
+
+    const priced = await priceDocument(order.customerId, items, order.placeOfSupply);
+    await tx.salesOrderItem.deleteMany({ where: { orderId: id, id: { notIn: [...kept] } } });
+    for (const [i, line] of priced.items.entries()) {
+      const itemId = items[i].id;
+      if (itemId != null) await tx.salesOrderItem.update({ where: { id: itemId }, data: line });
+      else await tx.salesOrderItem.create({ data: { ...line, orderId: id } });
+    }
+    return tx.salesOrder.update({ where: { id }, data: priced.header });
+  });
+  audit(req.user!.id, 'UPDATE', 'SalesOrder', id, { items: items.length, grandTotal: order.grandTotal });
+  res.json(await getDetail(id));
+});
+
 const ORDER_TRANSITIONS: Record<string, string[]> = {
   CONFIRMED: ['IN_PROGRESS', 'COMPLETED', 'CANCELLED'],
   IN_PROGRESS: ['COMPLETED', 'CANCELLED'],
