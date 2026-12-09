@@ -7,37 +7,24 @@ import { getSettings } from '../settings/routes';
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export async function quotationPdf(q: any): Promise<Buffer> {
   const s = await getSettings();
-  const inter: boolean = q.isInterState;
   const c = q.customer;
 
-  const head: TableCell[] = ['#', 'Description', 'HSN/SAC', 'Qty', 'Rate', 'Disc %', 'Taxable', 'GST %',
-    ...(inter ? ['IGST'] : ['CGST', 'SGST']), 'Amount'].map((t) => ({ text: t, bold: true, fillColor: '#eef2f7' }));
+  // Prices are shown with GST included; the tax breakdown is not printed.
+  const head: TableCell[] = ['#', 'Description', 'Qty', 'Price with GST'].map((t) => ({ text: t, bold: true, fillColor: '#eef2f7' }));
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   const rows: TableCell[][] = q.items.map((i: any, idx: number) => [
     String(idx + 1),
     i.description,
-    i.hsn ?? '',
     { text: `${qtyFmt(i.qty)} ${i.unit}`, alignment: 'right' },
-    { text: inr(i.rate), alignment: 'right' },
-    { text: Number(i.discountPct) ? qtyFmt(i.discountPct) : '', alignment: 'right' },
-    { text: inr(i.taxable), alignment: 'right' },
-    { text: qtyFmt(i.gstRate), alignment: 'right' },
-    ...(inter
-      ? [{ text: inr(i.igst), alignment: 'right' as const }]
-      : [{ text: inr(i.cgst), alignment: 'right' as const }, { text: inr(i.sgst), alignment: 'right' as const }]),
     { text: inr(i.total), alignment: 'right' },
   ]);
-  const widths = ['auto', '*', 'auto', 'auto', 'auto', 'auto', 'auto', 'auto', ...(inter ? ['auto'] : ['auto', 'auto']), 'auto'];
+  const widths = ['auto', '*', 'auto', 'auto'];
 
-  const totalRow = (label: string, value: unknown, bold = false): TableCell[] => [
-    { text: label, bold, alignment: 'right' },
-    { text: `Rs. ${inr(value)}`, bold, alignment: 'right' },
-  ];
   const totals: TableCell[][] = [
-    totalRow('Taxable value', q.taxableTotal),
-    ...(inter ? [totalRow('IGST', q.igstTotal)] : [totalRow('CGST', q.cgstTotal), totalRow('SGST', q.sgstTotal)]),
-    ...(Number(q.roundOff) ? [totalRow('Round off', q.roundOff)] : []),
-    totalRow('Grand total', q.grandTotal, true),
+    [
+      { text: 'Total price (incl. GST)', bold: true, alignment: 'right' },
+      { text: `Rs. ${inr(q.grandTotal)}`, bold: true, alignment: 'right' },
+    ],
   ];
 
   const extra: Content[] = salesDocExtensions.flatMap((e) => (e.quotationPdf ? e.quotationPdf(q) : []));
@@ -89,7 +76,7 @@ export async function quotationPdf(q: any): Promise<Buffer> {
       {
         columns: [
           { text: amountInWordsINR(Number(q.grandTotal)), italics: true, margin: [0, 8, 12, 0] },
-          { width: 'auto', margin: [0, 6, 0, 0], table: { widths: [100, 90], body: totals }, layout: 'noBorders' },
+          { width: 'auto', margin: [0, 6, 0, 0], table: { widths: [130, 90], body: totals }, layout: 'noBorders' },
         ],
       },
       ...extra,
