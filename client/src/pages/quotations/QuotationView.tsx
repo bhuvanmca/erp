@@ -10,59 +10,23 @@ import { PageHeader, StatusTag } from '../../components/common';
 import { date, dateTime, inr, phone, qty } from '../../lib/format';
 import { label } from '../../lib/labels';
 
-/** Totals block shared by quotation and order views. */
-export function DocTotals({ doc, gstInclusive }: { doc: any; gstInclusive?: boolean }) {
-  if (gstInclusive)
-    return (
-      <Descriptions size="small" column={1} bordered style={{ maxWidth: 340, marginLeft: 'auto', marginTop: 12 }}>
-        <Descriptions.Item label={<b>Total price (incl. GST)</b>}>
-          <b>{inr(doc.grandTotal)}</b>
-        </Descriptions.Item>
-      </Descriptions>
-    );
+/** Totals block shared by quotation and order views: only the GST-inclusive total. */
+export function DocTotals({ doc }: { doc: any }) {
   return (
     <Descriptions size="small" column={1} bordered style={{ maxWidth: 340, marginLeft: 'auto', marginTop: 12 }}>
-      <Descriptions.Item label="Taxable value">{inr(doc.taxableTotal)}</Descriptions.Item>
-      {doc.isInterState ? (
-        <Descriptions.Item label="IGST">{inr(doc.igstTotal)}</Descriptions.Item>
-      ) : (
-        <>
-          <Descriptions.Item label="CGST">{inr(doc.cgstTotal)}</Descriptions.Item>
-          <Descriptions.Item label="SGST">{inr(doc.sgstTotal)}</Descriptions.Item>
-        </>
-      )}
-      {Number(doc.roundOff) !== 0 && <Descriptions.Item label="Round off">{inr(doc.roundOff)}</Descriptions.Item>}
-      <Descriptions.Item label={<b>Grand total</b>}>
+      <Descriptions.Item label={<b>Total price (incl. GST)</b>}>
         <b>{inr(doc.grandTotal)}</b>
       </Descriptions.Item>
     </Descriptions>
   );
 }
 
-/** Item columns with only the GST-inclusive price, no tax breakdown. */
-export const itemColumnsInclGst = () => [
+/** Item columns shared by quotation and order views: the GST-inclusive price, no tax breakdown. */
+export const itemColumns = () => [
   { title: '#', render: (_: unknown, __: unknown, i: number) => i + 1, width: 40 },
   { title: 'Description', dataIndex: 'description' },
   { title: 'Qty', render: (_: unknown, r: any) => `${qty(r.qty)} ${r.unit}`, align: 'right' as const },
   { title: 'Price with GST', dataIndex: 'total', render: inr, align: 'right' as const },
-];
-
-export const itemColumns = (interState: boolean) => [
-  { title: '#', render: (_: unknown, __: unknown, i: number) => i + 1, width: 40 },
-  { title: 'Description', dataIndex: 'description' },
-  { title: 'HSN/SAC', dataIndex: 'hsn' },
-  { title: 'Qty', render: (_: unknown, r: any) => `${qty(r.qty)} ${r.unit}`, align: 'right' as const },
-  { title: 'Rate', dataIndex: 'rate', render: inr, align: 'right' as const },
-  { title: 'Disc %', dataIndex: 'discountPct', render: (v: any) => (Number(v) ? qty(v) : ''), align: 'right' as const },
-  { title: 'Taxable', dataIndex: 'taxable', render: inr, align: 'right' as const },
-  { title: 'GST %', dataIndex: 'gstRate', render: (v: any) => qty(v), align: 'right' as const },
-  ...(interState
-    ? [{ title: 'IGST', dataIndex: 'igst', render: inr, align: 'right' as const }]
-    : [
-        { title: 'CGST', dataIndex: 'cgst', render: inr, align: 'right' as const },
-        { title: 'SGST', dataIndex: 'sgst', render: inr, align: 'right' as const },
-      ]),
-  { title: 'Amount', dataIndex: 'total', render: inr, align: 'right' as const },
 ];
 
 export function SolarSummary({ s, grandTotal }: { s: any; grandTotal: unknown }) {
@@ -229,7 +193,7 @@ export default function QuotationView() {
             <Descriptions size="small" column={1}>
               <Descriptions.Item label="Subject">{q.subject}</Descriptions.Item>
               <Descriptions.Item label="Valid until">{date(q.validUntil)}</Descriptions.Item>
-              <Descriptions.Item label="Tax">{q.isInterState ? 'IGST (inter-state)' : 'CGST + SGST'} · place of supply {q.placeOfSupply}</Descriptions.Item>
+              <Descriptions.Item label="Place of supply">{q.placeOfSupply}</Descriptions.Item>
               {q.lead && (
                 <Descriptions.Item label="Lead">
                   <Link to={`/leads/${q.lead.id}`}>{q.lead.number}</Link>
@@ -242,7 +206,7 @@ export default function QuotationView() {
       </Row>
       <SolarSummary s={q.solarSystem} grandTotal={q.grandTotal} />
       <Card size="small" title="Items" style={{ marginTop: 16 }}>
-        <Table size="small" rowKey="id" pagination={false} dataSource={q.items} columns={itemColumns(q.isInterState)} scroll={{ x: 'max-content' }} />
+        <Table size="small" rowKey="id" pagination={false} dataSource={q.items} columns={itemColumns()} scroll={{ x: 'max-content' }} />
         <DocTotals doc={q} />
       </Card>
       {(q.notes || q.terms) && (

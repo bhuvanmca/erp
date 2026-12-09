@@ -7,7 +7,7 @@ import { api, errorMessage, type Paged } from '../../api/client';
 import { useAuth } from '../../auth/AuthContext';
 import { PageHeader, StatusTag, WarehouseSelect } from '../../components/common';
 import { date, phone, qty } from '../../lib/format';
-import { DocTotals, SolarSummary, itemColumnsInclGst } from '../quotations/QuotationView';
+import { DocTotals, SolarSummary, itemColumns } from '../quotations/QuotationView';
 import ExecutionCard from '../execution/ExecutionCard';
 
 /** Multi-select of in-stock serial numbers for one product at one warehouse. */
@@ -193,7 +193,7 @@ export default function OrderDetail() {
           dataSource={o.items}
           scroll={{ x: 'max-content' }}
           columns={[
-            ...itemColumnsInclGst(),
+            ...itemColumns(),
             {
               title: 'Issued',
               align: 'right' as const,
@@ -208,7 +208,7 @@ export default function OrderDetail() {
             },
           ]}
         />
-        <DocTotals doc={o} gstInclusive />
+        <DocTotals doc={o} />
       </Card>
       <ExecutionCard orderId={o.id} />
       {o.serials?.length > 0 && (
